@@ -278,6 +278,14 @@ namespace RadeonPerformanceCenter
         private int fsrCountdownRemaining = 0;
         #endregion
 
+        #region Native FSR 2/3 Injector Controls
+        private TextBox txtNativeGameDir;
+        private ComboBox cmbNativeDetectedGames;
+        private Label lblNativeInjectorStatus;
+        private Button btnInjectNativeFsr, btnRestoreNativeFsr, btnBrowseNativeGame, btnAutoDetectNativeGames, btnNativeFsrHelp;
+        private List<KeyValuePair<string, string>> nativeDetectedGameList = new List<KeyValuePair<string, string>>();
+        #endregion
+
         #region Hardware Mini-HUD & Fan Turbo Fields
         public int CurrentCpuPercent = 0;
         public string CurrentRamText = "0.0 GB";
@@ -995,6 +1003,10 @@ namespace RadeonPerformanceCenter
                 using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawRectangle(p, 0, 0, pnlFramePacingGuard.Width - 1, pnlFramePacingGuard.Height - 1);
             };
             flow.Controls.Add(pnlFramePacingGuard);
+
+            // 1d. Native AMD FidelityFX FSR 2 / 3 Temporal Game Injector
+            Panel pnlNativeInjector = BuildNativeFsrInjectorPanel();
+            flow.Controls.Add(pnlNativeInjector);
 
             // 2. MacBook Pro Touch Bar Important Notice Panel
             Panel pnlMacBook = new Panel();
@@ -1798,6 +1810,448 @@ namespace RadeonPerformanceCenter
             {
                 Log("Failed to synthesize hotkey: " + ex.Message);
             }
+        }
+        #endregion
+
+        #region Native AMD FidelityFX FSR 2 / 3 Injector
+        private Panel BuildNativeFsrInjectorPanel()
+        {
+            Panel pnl = new Panel();
+            pnl.Size = new Size(820, 248);
+            pnl.BackColor = cCardBg;
+            pnl.Padding = new Padding(16);
+            pnl.Margin = new Padding(0, 0, 0, 14);
+
+            Label lblTitle = new Label { 
+                Text = "🎮  NATIVE AMD FIDELITYFX FSR 2 / 3 TEMPORAL INJECTOR (OPTISCALER)", 
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), 
+                ForeColor = cCyan, 
+                Location = new Point(16, 12), 
+                AutoSize = true 
+            };
+            Label lblDesc = new Label { 
+                Text = "Injects in-engine motion-vector FSR 2/3 + Frame Generation into modern DirectX 12 / DLSS games (Cyberpunk, Witcher 3, RDR2, Starfield, etc.).", 
+                Font = new Font("Segoe UI", 8.2f), 
+                ForeColor = cTextMuted, 
+                Location = new Point(16, 34), 
+                AutoSize = true 
+            };
+
+            Label lblDir = new Label { 
+                Text = "Target Game Directory (folder with game .exe):", 
+                Font = new Font("Segoe UI", 8.5f), 
+                ForeColor = cTextMain, 
+                Location = new Point(16, 56), 
+                AutoSize = true 
+            };
+
+            txtNativeGameDir = new TextBox { 
+                Location = new Point(16, 76), 
+                Size = new Size(420, 25), 
+                BackColor = Color.FromArgb(25, 30, 42), 
+                ForeColor = Color.White, 
+                Font = new Font("Segoe UI", 9f) 
+            };
+            txtNativeGameDir.TextChanged += (s, e) => UpdateNativeFsrStatus(txtNativeGameDir.Text.Trim());
+
+            btnBrowseNativeGame = CreateModernButton("📁 Browse...", Color.FromArgb(45, 50, 68), cTextMain, 100, 28);
+            btnBrowseNativeGame.Location = new Point(444, 75);
+            btnBrowseNativeGame.Font = new Font("Segoe UI", 8.5f);
+            btnBrowseNativeGame.Click += (s, e) => {
+                using (FolderBrowserDialog fbd = new FolderBrowserDialog())
+                {
+                    fbd.Description = "Select the folder containing the game executable (.exe)";
+                    if (fbd.ShowDialog() == DialogResult.OK)
+                    {
+                        txtNativeGameDir.Text = fbd.SelectedPath;
+                    }
+                }
+            };
+
+            cmbNativeDetectedGames = new ComboBox { 
+                Location = new Point(552, 76), 
+                Size = new Size(252, 26), 
+                DropDownStyle = ComboBoxStyle.DropDownList, 
+                BackColor = Color.FromArgb(25, 30, 42), 
+                ForeColor = Color.White, 
+                Font = new Font("Segoe UI", 8.5f) 
+            };
+            cmbNativeDetectedGames.SelectedIndexChanged += (s, e) => {
+                if (cmbNativeDetectedGames.SelectedIndex > 0 && cmbNativeDetectedGames.SelectedIndex - 1 < nativeDetectedGameList.Count)
+                {
+                    txtNativeGameDir.Text = nativeDetectedGameList[cmbNativeDetectedGames.SelectedIndex - 1].Value;
+                }
+            };
+
+            btnInjectNativeFsr = CreateModernButton("⚡ INJECT NATIVE FSR 2/3", Color.FromArgb(180, 25, 35), Color.White, 215, 38);
+            btnInjectNativeFsr.Location = new Point(16, 114);
+            btnInjectNativeFsr.Click += (s, e) => ExecuteInjectNativeFsr();
+
+            btnRestoreNativeFsr = CreateModernButton("🔄 RESTORE / REMOVE", Color.FromArgb(45, 50, 68), cTextMain, 180, 38);
+            btnRestoreNativeFsr.Location = new Point(239, 114);
+            btnRestoreNativeFsr.Click += (s, e) => ExecuteRestoreNativeFsr();
+
+            btnAutoDetectNativeGames = CreateModernButton("🔍 RESCAN GAMES", Color.FromArgb(35, 40, 55), cTextMain, 150, 38);
+            btnAutoDetectNativeGames.Location = new Point(427, 114);
+            btnAutoDetectNativeGames.Click += (s, e) => RefreshDetectedGamesList();
+
+            btnNativeFsrHelp = CreateModernButton("ℹ️ COMPATIBILITY GUIDE", Color.FromArgb(30, 75, 110), Color.White, 219, 38);
+            btnNativeFsrHelp.Location = new Point(585, 114);
+            btnNativeFsrHelp.Click += (s, e) => ShowNativeFsrCompatibilityGuide();
+
+            lblNativeInjectorStatus = new Label { 
+                Text = "Status: Select a game directory to check injection state.", 
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), 
+                ForeColor = cYellow, 
+                Location = new Point(16, 162), 
+                AutoSize = true 
+            };
+
+            string noteText = "💡 How it works: Deploys amd_fidelityfx_dx12.dll + OptiScaler bridge (dxgi.dll) to intercept in-game DLSS/XeSS calls and route them into AMD FSR 3.1 temporal upscaling with 3D motion vectors. Existing dxgi.dll is backed up to .bak automatically.";
+            Label lblNativeNote = new Label { 
+                Text = noteText, 
+                Font = new Font("Segoe UI", 8f), 
+                ForeColor = cTextMuted, 
+                Location = new Point(16, 188), 
+                Size = new Size(788, 44) 
+            };
+
+            pnl.Controls.AddRange(new Control[] {
+                lblTitle, lblDesc, lblDir, txtNativeGameDir, btnBrowseNativeGame, cmbNativeDetectedGames,
+                btnInjectNativeFsr, btnRestoreNativeFsr, btnAutoDetectNativeGames, btnNativeFsrHelp,
+                lblNativeInjectorStatus, lblNativeNote
+            });
+
+            pnl.Paint += (s, e) => {
+                using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawRectangle(p, 0, 0, pnl.Width - 1, pnl.Height - 1);
+            };
+
+            RefreshDetectedGamesList();
+
+            return pnl;
+        }
+
+        private void RefreshDetectedGamesList()
+        {
+            try
+            {
+                nativeDetectedGameList.Clear();
+                if (cmbNativeDetectedGames == null) return;
+                cmbNativeDetectedGames.Items.Clear();
+                cmbNativeDetectedGames.Items.Add("[Select Detected Game...]");
+
+                List<KeyValuePair<string, string>> found = ScanCommonGamePaths();
+                nativeDetectedGameList.AddRange(found);
+
+                foreach (KeyValuePair<string, string> kvp in found)
+                {
+                    cmbNativeDetectedGames.Items.Add(kvp.Key);
+                }
+
+                if (nativeDetectedGameList.Count > 0)
+                {
+                    cmbNativeDetectedGames.SelectedIndex = 1;
+                    if (txtNativeGameDir != null) txtNativeGameDir.Text = nativeDetectedGameList[0].Value;
+                }
+                else
+                {
+                    cmbNativeDetectedGames.SelectedIndex = 0;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("Error scanning games: " + ex.Message);
+            }
+        }
+
+        private List<KeyValuePair<string, string>> ScanCommonGamePaths()
+        {
+            List<KeyValuePair<string, string>> list = new List<KeyValuePair<string, string>>();
+            List<string> candidateDirs = new List<string>();
+
+            // 1. Where Winds Meet
+            string wwmCfg = FindWhereWindsMeetWinConfig();
+            if (!string.IsNullOrEmpty(wwmCfg))
+            {
+                string wwmBin = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(wwmCfg), @"..\Engine\Binaries\Win64r"));
+                if (Directory.Exists(wwmBin)) candidateDirs.Add(wwmBin);
+            }
+
+            // 2. Drive roots to search for Epic / Steam / Games
+            string[] drives = new string[] { @"E:\", @"C:\", @"D:\" };
+            foreach (string d in drives)
+            {
+                if (!Directory.Exists(d)) continue;
+                string[] subs = new string[] {
+                    @"Program Files\Epic Games",
+                    @"Program Files (x86)\Steam\steamapps\common",
+                    @"SteamLibrary\steamapps\common",
+                    @"Games",
+                    @"Program Files\Rockstar Games\Grand Theft Auto V"
+                };
+                foreach (string sub in subs)
+                {
+                    string target = Path.Combine(d, sub);
+                    if (Directory.Exists(target))
+                    {
+                        try
+                        {
+                            if (Directory.GetFiles(target, "*.exe").Length > 0)
+                            {
+                                candidateDirs.Add(target);
+                            }
+                            foreach (string subDir in Directory.GetDirectories(target))
+                            {
+                                if (Directory.GetFiles(subDir, "*.exe").Length > 0)
+                                {
+                                    candidateDirs.Add(subDir);
+                                }
+                                string binX64 = Path.Combine(subDir, @"bin\x64");
+                                if (Directory.Exists(binX64) && Directory.GetFiles(binX64, "*.exe").Length > 0)
+                                {
+                                    candidateDirs.Add(binX64);
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+                }
+            }
+
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string dir in candidateDirs)
+            {
+                if (seen.Contains(dir)) continue;
+                seen.Add(dir);
+
+                string dirName = Path.GetFileName(dir);
+                if (dirName.Equals("x64", StringComparison.OrdinalIgnoreCase) || dirName.Equals("Win64r", StringComparison.OrdinalIgnoreCase))
+                {
+                    string parent = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(dir)));
+                    if (string.IsNullOrEmpty(parent)) parent = Path.GetFileName(Path.GetDirectoryName(dir));
+                    dirName = parent + " (" + dirName + ")";
+                }
+
+                list.Add(new KeyValuePair<string, string>(dirName, dir));
+            }
+
+            return list;
+        }
+
+        private void UpdateNativeFsrStatus(string targetDir)
+        {
+            if (lblNativeInjectorStatus == null) return;
+            if (string.IsNullOrEmpty(targetDir) || !Directory.Exists(targetDir))
+            {
+                lblNativeInjectorStatus.Text = "Status: Invalid directory or folder not found.";
+                lblNativeInjectorStatus.ForeColor = cTextMuted;
+                return;
+            }
+
+            string dxgiPath = Path.Combine(targetDir, "dxgi.dll");
+            string ffxDx12 = Path.Combine(targetDir, "amd_fidelityfx_dx12.dll");
+            string tagPath = Path.Combine(targetDir, "_injected_by_radeon_optimizer.tag");
+
+            bool isOpti = File.Exists(dxgiPath) && (File.Exists(ffxDx12) || File.Exists(tagPath));
+            if (isOpti)
+            {
+                lblNativeInjectorStatus.Text = "Status: ✅ NATIVE FSR 2/3 INJECTED & ACTIVE in this game!";
+                lblNativeInjectorStatus.ForeColor = cGreen;
+            }
+            else
+            {
+                lblNativeInjectorStatus.Text = "Status: Ready to Inject (FSR 2/3 not currently installed in this game).";
+                lblNativeInjectorStatus.ForeColor = cYellow;
+            }
+        }
+
+        private void ExecuteInjectNativeFsr()
+        {
+            string targetDir = (txtNativeGameDir != null) ? txtNativeGameDir.Text.Trim() : "";
+            if (string.IsNullOrEmpty(targetDir) || !Directory.Exists(targetDir))
+            {
+                MessageBox.Show("Please select a valid game directory containing game executable files (.exe).", "Invalid Directory", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string sourceDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"FSR-Engine\native-injector");
+            if (!Directory.Exists(sourceDir))
+            {
+                sourceDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"FSR-Engine\fidelityfx-native");
+            }
+
+            if (!Directory.Exists(sourceDir))
+            {
+                MessageBox.Show("FSR Injector source files not found in FSR-Engine folder.", "Source Files Missing", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            try
+            {
+                string targetDxgi = Path.Combine(targetDir, "dxgi.dll");
+                string tagPath = Path.Combine(targetDir, "_injected_by_radeon_optimizer.tag");
+
+                if (File.Exists(targetDxgi) && !File.Exists(tagPath))
+                {
+                    string bakPath = Path.Combine(targetDir, "dxgi.dll.bak");
+                    if (!File.Exists(bakPath))
+                    {
+                        File.Copy(targetDxgi, bakPath, true);
+                        Log("📦 Backed up original dxgi.dll -> dxgi.dll.bak");
+                    }
+                }
+
+                string optiDll = Path.Combine(sourceDir, "OptiScaler.dll");
+                if (File.Exists(optiDll))
+                {
+                    File.Copy(optiDll, targetDxgi, true);
+                    File.Copy(optiDll, Path.Combine(targetDir, "OptiScaler.dll"), true);
+                }
+
+                string optiIni = Path.Combine(sourceDir, "OptiScaler.ini");
+                if (File.Exists(optiIni))
+                {
+                    string iniContent = File.ReadAllText(optiIni);
+                    iniContent = Regex.Replace(iniContent, @"Dx12Upscaler\s*=\s*[a-zA-Z0-9]+", "Dx12Upscaler=fsr31");
+                    iniContent = Regex.Replace(iniContent, @"Fsr4ForceEnableInt8\s*=\s*[a-zA-Z0-9]+", "Fsr4ForceEnableInt8=3");
+                    File.WriteAllText(Path.Combine(targetDir, "OptiScaler.ini"), iniContent, System.Text.Encoding.UTF8);
+                }
+
+                string[] copyFiles = new string[] {
+                    "amd_fidelityfx_dx12.dll",
+                    "amd_fidelityfx_upscaler_dx12.dll",
+                    "amd_fidelityfx_framegeneration_dx12.dll",
+                    "amd_fidelityfx_vk.dll",
+                    "amd_fidelityfx_upscaler_vk.dll",
+                    "amd_fidelityfx_framegeneration_vk.dll",
+                    "dlssg_to_fsr3_amd_is_better.dll",
+                    "fakenvapi.dll",
+                    "fakenvapi.ini"
+                };
+
+                int copiedCount = 0;
+                foreach (string fn in copyFiles)
+                {
+                    string src = Path.Combine(sourceDir, fn);
+                    if (File.Exists(src))
+                    {
+                        File.Copy(src, Path.Combine(targetDir, fn), true);
+                        copiedCount++;
+                    }
+                }
+
+                File.WriteAllText(tagPath, "Injected by Radeon Pro 560X Performance Center on " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), System.Text.Encoding.UTF8);
+
+                UpdateNativeFsrStatus(targetDir);
+                Log(string.Format("✅ Successfully Injected Native AMD FSR 2/3 ({0} files) into: {1}", copiedCount, targetDir));
+
+                string msg = string.Format(
+                    "🎉 Native AMD FidelityFX FSR 2 / 3 Successfully Injected!\n\n" +
+                    "Game Folder: {0}\n\n" +
+                    "HOW TO USE IN-GAME:\n" +
+                    "1. Launch your game normally.\n" +
+                    "2. Open Settings ➔ Graphics / Display.\n" +
+                    "3. Select 'DLSS' or 'FSR' in the Upscaling menu.\n" +
+                    "   (OptiScaler redirects the DLSS call directly to AMD FSR 3.1 with 3D Motion Vectors!)\n" +
+                    "4. In-Game Overlay: Press [Insert] or [End] key to open the OptiScaler in-game tuning menu.\n\n" +
+                    "Enjoy razor-sharp temporal upscaling on your Radeon Pro 560X!",
+                    targetDir);
+
+                MessageBox.Show(msg, "FSR 2/3 Injection Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                Log("❌ Injection failed: " + ex.Message);
+                MessageBox.Show("Failed to inject FSR: " + ex.Message, "Injection Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ExecuteRestoreNativeFsr()
+        {
+            string targetDir = (txtNativeGameDir != null) ? txtNativeGameDir.Text.Trim() : "";
+            if (string.IsNullOrEmpty(targetDir) || !Directory.Exists(targetDir))
+            {
+                MessageBox.Show("Please select a valid game directory.", "Invalid Directory", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            try
+            {
+                string tagPath = Path.Combine(targetDir, "_injected_by_radeon_optimizer.tag");
+                string dxgiPath = Path.Combine(targetDir, "dxgi.dll");
+                string bakPath = Path.Combine(targetDir, "dxgi.dll.bak");
+
+                string[] cleanFiles = new string[] {
+                    "dxgi.dll",
+                    "OptiScaler.dll",
+                    "OptiScaler.ini",
+                    "amd_fidelityfx_dx12.dll",
+                    "amd_fidelityfx_upscaler_dx12.dll",
+                    "amd_fidelityfx_framegeneration_dx12.dll",
+                    "amd_fidelityfx_vk.dll",
+                    "amd_fidelityfx_upscaler_vk.dll",
+                    "amd_fidelityfx_framegeneration_vk.dll",
+                    "dlssg_to_fsr3_amd_is_better.dll",
+                    "fakenvapi.dll",
+                    "fakenvapi.ini",
+                    "_injected_by_radeon_optimizer.tag"
+                };
+
+                foreach (string fn in cleanFiles)
+                {
+                    string p = Path.Combine(targetDir, fn);
+                    if (File.Exists(p))
+                    {
+                        File.Delete(p);
+                    }
+                }
+
+                if (File.Exists(bakPath))
+                {
+                    File.Move(bakPath, dxgiPath);
+                    Log("🔄 Restored original dxgi.dll from backup.");
+                }
+
+                UpdateNativeFsrStatus(targetDir);
+                Log("🔄 Restored original game directory cleanly: " + targetDir);
+                MessageBox.Show("Successfully removed injected FSR files and restored original game files!", "Restoration Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                Log("❌ Restore failed: " + ex.Message);
+                MessageBox.Show("Failed to restore game: " + ex.Message, "Restore Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ShowNativeFsrCompatibilityGuide()
+        {
+            string guide =
+                "══════════════════════════════════════════════════════════════════════════\n" +
+                "       🎮 FSR COMPATIBILITY MATRIX: NATIVE INJECTOR vs MAGPIE\n" +
+                "══════════════════════════════════════════════════════════════════════════\n\n" +
+                "1. TIER 1: USE NATIVE FSR 2 / 3 INJECTOR (OptiScaler)\n" +
+                "--------------------------------------------------------------------------\n" +
+                "• Best For: Modern DirectX 12 / DirectX 11 games with DLSS or XeSS menus.\n" +
+                "• Examples: Cyberpunk 2077, The Witcher 3 Next-Gen, Red Dead Redemption 2,\n" +
+                "  Starfield, God of War, Spider-Man Remastered, Horizon Zero Dawn, Alan Wake 2.\n" +
+                "• How it works: Intercepts in-game motion vectors + depth buffers.\n" +
+                "• Benefits: Razor-sharp geometry, zero shimmering, native resolution HUD/Text,\n" +
+                "  and zero external window capture latency.\n" +
+                "• Hotkey in-game: Press [Insert] or [End] to open OptiScaler live menu!\n\n" +
+                "2. TIER 2: USE UNIVERSAL SPATIAL FSR (Magpie Engine Above)\n" +
+                "--------------------------------------------------------------------------\n" +
+                "• Best For: Games without temporal upscaling support, older DX9/11 titles,\n" +
+                "  OpenGL/Vulkan titles, and Console Emulators.\n" +
+                "• Examples: GTA V, Skyrim, Fallout 4, RPCS3 (PS3), PCSX2 (PS2), Yuzu/Ryujinx.\n" +
+                "• How it works: 100% universal 2D window capture with AMD FSR EASU + RCAS.\n" +
+                "• Hotkey: Press [Alt + Shift + A] / [Option + Shift + A] to upscale!\n\n" +
+                "3. WHERE WINDS MEET SPECIFIC RULE:\n" +
+                "--------------------------------------------------------------------------\n" +
+                "• Where Winds Meet ALREADY has native AMD FidelityFX FSR 2/3 built into its\n" +
+                "  engine binaries! Simply enable 'AMD FSR' in the in-game Graphics menu.\n" +
+                "• DO NOT run Magpie on Where Winds Meet to prevent double-upscaling overhead!";
+
+            MessageBox.Show(guide, "FSR Technology & Compatibility Guide", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         #endregion
 
