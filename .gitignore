@@ -15,6 +15,7 @@ Benchmark_Report_*.txt
 FSR-Engine/logs/
 FSR-Engine/cache/
 FSR-Engine/native-injector/
+FSR-Engine/xess-native/
 
 # OS generated files
 .DS_Store
