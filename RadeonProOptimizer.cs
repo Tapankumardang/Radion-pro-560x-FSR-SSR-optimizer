@@ -318,12 +318,19 @@ namespace RadeonPerformanceCenter
         private int fsrCountdownRemaining = 0;
         #endregion
 
-        #region Native FSR 2/3 Injector Controls
+        #region Native FSR 2/3 & XeSS Injector Controls
         private TextBox txtNativeGameDir;
         private ComboBox cmbNativeDetectedGames;
+        private ComboBox cmbNativeUpscalerType;
         private Label lblNativeInjectorStatus;
         private Button btnInjectNativeFsr, btnRestoreNativeFsr, btnBrowseNativeGame, btnAutoDetectNativeGames, btnNativeFsrHelp;
         private List<KeyValuePair<string, string>> nativeDetectedGameList = new List<KeyValuePair<string, string>>();
+        #endregion
+
+        #region Where Winds Meet Shield & Optimizer Controls
+        private ComboBox cmbWwmRes;
+        private Label lblWwmStatus;
+        private Button btnApplyWwmRes, btnShieldPso, btnRestorePso;
         #endregion
 
         #region Hardware Mini-HUD & Fan Turbo Fields
@@ -1283,9 +1290,13 @@ namespace RadeonPerformanceCenter
             };
             flow.Controls.Add(pnlFramePacingGuard);
 
-            // 1d. Native AMD FidelityFX FSR 2 / 3 Temporal Game Injector
+            // 1d. Native AMD FidelityFX FSR 2 / 3 & Intel XeSS 2.0 Game Injector
             Panel pnlNativeInjector = BuildNativeFsrInjectorPanel();
             flow.Controls.Add(pnlNativeInjector);
+
+            // 1e. Where Winds Meet 1-Click Resolution Optimizer & Shader Shield
+            Panel pnlWhereWindsMeet = BuildWhereWindsMeetPanel();
+            flow.Controls.Add(pnlWhereWindsMeet);
 
             // 2. MacBook Pro Touch Bar Important Notice Panel
             Panel pnlMacBook = new Panel();
@@ -2104,24 +2115,24 @@ namespace RadeonPerformanceCenter
         }
         #endregion
 
-        #region Native AMD FidelityFX FSR 2 / 3 Injector
+        #region Native AMD FidelityFX FSR 2 / 3 & Intel XeSS 2.0 Injector
         private Panel BuildNativeFsrInjectorPanel()
         {
             Panel pnl = new Panel();
-            pnl.Size = new Size(1060, 252);
+            pnl.Size = new Size(1060, 292);
             pnl.BackColor = cCardBg;
             pnl.Padding = new Padding(16);
             pnl.Margin = new Padding(0, 0, 0, 14);
 
             Label lblTitle = new Label { 
-                Text = "🎮  NATIVE AMD FIDELITYFX FSR 2 / 3 TEMPORAL INJECTOR (OPTISCALER)", 
+                Text = "🎮  NATIVE TEMPORAL INJECTOR: AMD FSR 3.1 / INTEL XESS 2.0 (OPTISCALER)", 
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), 
                 ForeColor = cCyan, 
                 Location = new Point(16, 12), 
                 AutoSize = true 
             };
             Label lblDesc = new Label { 
-                Text = "Injects in-engine motion-vector FSR 2/3 + Frame Generation into modern DirectX 12 / DLSS games (Cyberpunk, Witcher 3, RDR2, Starfield, etc.).", 
+                Text = "Injects in-engine motion-vector FSR 3.1 or Intel XeSS 2.0 into modern DirectX 12 / DLSS games (Cyberpunk, Witcher 3, RDR2, Starfield, etc.).", 
                 Font = new Font("Segoe UI", 8.2f), 
                 ForeColor = cTextMuted, 
                 Location = new Point(16, 34), 
@@ -2174,41 +2185,63 @@ namespace RadeonPerformanceCenter
                 }
             };
 
-            btnInjectNativeFsr = CreateModernButton("⚡ INJECT NATIVE FSR 2/3", Color.FromArgb(180, 25, 35), Color.White, 240, 38);
-            btnInjectNativeFsr.Location = new Point(16, 116);
+            Label lblEngine = new Label { 
+                Text = "Upscaler Engine Backend:", 
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), 
+                ForeColor = cCyan, 
+                Location = new Point(16, 115), 
+                AutoSize = true 
+            };
+
+            cmbNativeUpscalerType = new ComboBox { 
+                Location = new Point(190, 112), 
+                Size = new Size(420, 26), 
+                DropDownStyle = ComboBoxStyle.DropDownList, 
+                BackColor = Color.FromArgb(25, 30, 42), 
+                ForeColor = Color.White, 
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold) 
+            };
+            cmbNativeUpscalerType.Items.Add("AMD FidelityFX FSR 3.1 (Temporal Motion Vectors)");
+            cmbNativeUpscalerType.Items.Add("Intel XeSS 2.0 (AI DP4a Reconstruction - Anti-Shimmer)");
+            cmbNativeUpscalerType.Items.Add("AMD FSR 3.1 + Intel XeSS Frame Generation Hybrid");
+            cmbNativeUpscalerType.SelectedIndex = 0;
+
+            btnInjectNativeFsr = CreateModernButton("⚡ INJECT NATIVE UPSCALER", Color.FromArgb(180, 25, 35), Color.White, 240, 38);
+            btnInjectNativeFsr.Location = new Point(16, 150);
             btnInjectNativeFsr.Click += (s, e) => ExecuteInjectNativeFsr();
 
             btnRestoreNativeFsr = CreateModernButton("🔄 RESTORE / REMOVE", Color.FromArgb(45, 50, 68), cTextMain, 200, 38);
-            btnRestoreNativeFsr.Location = new Point(268, 116);
+            btnRestoreNativeFsr.Location = new Point(268, 150);
             btnRestoreNativeFsr.Click += (s, e) => ExecuteRestoreNativeFsr();
 
             btnAutoDetectNativeGames = CreateModernButton("🔍 RESCAN GAMES", Color.FromArgb(35, 40, 55), cTextMain, 170, 38);
-            btnAutoDetectNativeGames.Location = new Point(480, 116);
+            btnAutoDetectNativeGames.Location = new Point(480, 150);
             btnAutoDetectNativeGames.Click += (s, e) => RefreshDetectedGamesList();
 
             btnNativeFsrHelp = CreateModernButton("ℹ️ COMPATIBILITY GUIDE", Color.FromArgb(30, 75, 110), Color.White, 230, 38);
-            btnNativeFsrHelp.Location = new Point(662, 116);
+            btnNativeFsrHelp.Location = new Point(662, 150);
             btnNativeFsrHelp.Click += (s, e) => ShowNativeFsrCompatibilityGuide();
 
             lblNativeInjectorStatus = new Label { 
                 Text = "Status: Select a game directory to check injection state.", 
                 Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), 
                 ForeColor = cYellow, 
-                Location = new Point(16, 166), 
+                Location = new Point(16, 200), 
                 AutoSize = true 
             };
 
-            string noteText = "💡 How it works: Deploys amd_fidelityfx_dx12.dll + OptiScaler bridge (dxgi.dll) to intercept in-game DLSS/XeSS calls and route them into AMD FSR 3.1 temporal upscaling with 3D motion vectors. Existing dxgi.dll is backed up to .bak automatically.";
+            string noteText = "💡 How it works: Deploys OptiScaler bridge (dxgi.dll) + AMD FSR 3.1 or Intel XeSS 2.0 to intercept in-game DLSS/XeSS calls and route them into temporal reconstruction with 3D motion vectors. Existing dxgi.dll is backed up to .bak automatically.";
             Label lblNativeNote = new Label { 
                 Text = noteText, 
                 Font = new Font("Segoe UI", 8f), 
                 ForeColor = cTextMuted, 
-                Location = new Point(16, 192), 
+                Location = new Point(16, 228), 
                 Size = new Size(1020, 44) 
             };
 
             pnl.Controls.AddRange(new Control[] {
                 lblTitle, lblDesc, lblDir, txtNativeGameDir, btnBrowseNativeGame, cmbNativeDetectedGames,
+                lblEngine, cmbNativeUpscalerType,
                 btnInjectNativeFsr, btnRestoreNativeFsr, btnAutoDetectNativeGames, btnNativeFsrHelp,
                 lblNativeInjectorStatus, lblNativeNote
             });
@@ -2347,17 +2380,19 @@ namespace RadeonPerformanceCenter
 
             string dxgiPath = Path.Combine(targetDir, "dxgi.dll");
             string ffxDx12 = Path.Combine(targetDir, "amd_fidelityfx_dx12.dll");
+            string xessDll = Path.Combine(targetDir, "libxess.dll");
             string tagPath = Path.Combine(targetDir, "_injected_by_radeon_optimizer.tag");
 
-            bool isOpti = File.Exists(dxgiPath) && (File.Exists(ffxDx12) || File.Exists(tagPath));
+            bool isOpti = File.Exists(dxgiPath) && (File.Exists(ffxDx12) || File.Exists(xessDll) || File.Exists(tagPath));
             if (isOpti)
             {
-                lblNativeInjectorStatus.Text = "Status: ✅ NATIVE FSR 2/3 INJECTED & ACTIVE in this game!";
+                string engine = File.Exists(xessDll) ? "Intel XeSS 2.0" : "AMD FidelityFX FSR 3.1";
+                lblNativeInjectorStatus.Text = string.Format("Status: ✅ NATIVE {0} INJECTED & ACTIVE in this game!", engine.ToUpper());
                 lblNativeInjectorStatus.ForeColor = cGreen;
             }
             else
             {
-                lblNativeInjectorStatus.Text = "Status: Ready to Inject (FSR 2/3 not currently installed in this game).";
+                lblNativeInjectorStatus.Text = "Status: Ready to Inject (Temporal upscaler not currently installed in this game).";
                 lblNativeInjectorStatus.ForeColor = cYellow;
             }
         }
@@ -2379,9 +2414,12 @@ namespace RadeonPerformanceCenter
 
             if (!Directory.Exists(sourceDir))
             {
-                MessageBox.Show("FSR Injector source files not found in FSR-Engine folder.", "Source Files Missing", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Injector source files not found in FSR-Engine folder.", "Source Files Missing", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
+
+            int engineType = (cmbNativeUpscalerType != null) ? cmbNativeUpscalerType.SelectedIndex : 0;
+            string engineName = (engineType == 1) ? "Intel XeSS 2.0 (AI DP4a)" : ((engineType == 2) ? "FSR 3.1 + XeSS Frame Generation" : "AMD FidelityFX FSR 3.1");
 
             try
             {
@@ -2409,57 +2447,107 @@ namespace RadeonPerformanceCenter
                 if (File.Exists(optiIni))
                 {
                     string iniContent = File.ReadAllText(optiIni);
-                    iniContent = Regex.Replace(iniContent, @"Dx12Upscaler\s*=\s*[a-zA-Z0-9]+", "Dx12Upscaler=fsr31");
-                    iniContent = Regex.Replace(iniContent, @"Fsr4ForceEnableInt8\s*=\s*[a-zA-Z0-9]+", "Fsr4ForceEnableInt8=3");
+                    if (engineType == 1)
+                    {
+                        iniContent = Regex.Replace(iniContent, @"Dx12Upscaler\s*=\s*[a-zA-Z0-9_]+", "Dx12Upscaler=xess");
+                        iniContent = Regex.Replace(iniContent, @"Dx11Upscaler\s*=\s*[a-zA-Z0-9_]+", "Dx11Upscaler=xess");
+                    }
+                    else if (engineType == 2)
+                    {
+                        iniContent = Regex.Replace(iniContent, @"Dx12Upscaler\s*=\s*[a-zA-Z0-9_]+", "Dx12Upscaler=fsr31");
+                        iniContent = Regex.Replace(iniContent, @"FGOutput\s*=\s*[a-zA-Z0-9_]+", "FGOutput=xefg");
+                    }
+                    else
+                    {
+                        iniContent = Regex.Replace(iniContent, @"Dx12Upscaler\s*=\s*[a-zA-Z0-9_]+", "Dx12Upscaler=fsr31");
+                        iniContent = Regex.Replace(iniContent, @"Fsr4ForceEnableInt8\s*=\s*[a-zA-Z0-9_]+", "Fsr4ForceEnableInt8=3");
+                    }
                     File.WriteAllText(Path.Combine(targetDir, "OptiScaler.ini"), iniContent, System.Text.Encoding.UTF8);
                 }
 
-                string[] copyFiles = new string[] {
-                    "amd_fidelityfx_dx12.dll",
-                    "amd_fidelityfx_upscaler_dx12.dll",
-                    "amd_fidelityfx_framegeneration_dx12.dll",
-                    "amd_fidelityfx_vk.dll",
-                    "amd_fidelityfx_upscaler_vk.dll",
-                    "amd_fidelityfx_framegeneration_vk.dll",
-                    "dlssg_to_fsr3_amd_is_better.dll",
-                    "fakenvapi.dll",
-                    "fakenvapi.ini"
-                };
-
                 int copiedCount = 0;
-                foreach (string fn in copyFiles)
+
+                // Copy AMD FidelityFX files
+                if (engineType == 0 || engineType == 2)
                 {
-                    string src = Path.Combine(sourceDir, fn);
-                    if (File.Exists(src))
+                    string[] copyFiles = new string[] {
+                        "amd_fidelityfx_dx12.dll",
+                        "amd_fidelityfx_upscaler_dx12.dll",
+                        "amd_fidelityfx_framegeneration_dx12.dll",
+                        "amd_fidelityfx_vk.dll",
+                        "amd_fidelityfx_upscaler_vk.dll",
+                        "amd_fidelityfx_framegeneration_vk.dll",
+                        "dlssg_to_fsr3_amd_is_better.dll",
+                        "fakenvapi.dll",
+                        "fakenvapi.ini"
+                    };
+
+                    foreach (string fn in copyFiles)
                     {
-                        File.Copy(src, Path.Combine(targetDir, fn), true);
+                        string src = Path.Combine(sourceDir, fn);
+                        if (File.Exists(src))
+                        {
+                            File.Copy(src, Path.Combine(targetDir, fn), true);
+                            copiedCount++;
+                        }
+                    }
+                }
+
+                // Copy Intel XeSS 2.0 files
+                if (engineType == 1 || engineType == 2)
+                {
+                    string xessDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"FSR-Engine\xess-native");
+                    if (Directory.Exists(xessDir))
+                    {
+                        string[] xessFiles = new string[] {
+                            "libxess.dll",
+                            "libxess_fg.dll",
+                            "libxell.dll",
+                            "libxess_dx11.dll"
+                        };
+                        foreach (string fn in xessFiles)
+                        {
+                            string src = Path.Combine(xessDir, fn);
+                            if (File.Exists(src))
+                            {
+                                File.Copy(src, Path.Combine(targetDir, fn), true);
+                                copiedCount++;
+                            }
+                        }
+                    }
+
+                    // Also copy fakenvapi for XeSS translation
+                    string fakenvSrc = Path.Combine(sourceDir, "fakenvapi.dll");
+                    if (File.Exists(fakenvSrc))
+                    {
+                        File.Copy(fakenvSrc, Path.Combine(targetDir, "fakenvapi.dll"), true);
                         copiedCount++;
                     }
                 }
 
-                File.WriteAllText(tagPath, "Injected by Radeon Pro 560X Performance Center on " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), System.Text.Encoding.UTF8);
+                File.WriteAllText(tagPath, "Injected by Radeon Pro 560X Performance Center (" + engineName + ") on " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), System.Text.Encoding.UTF8);
 
                 UpdateNativeFsrStatus(targetDir);
-                Log(string.Format("✅ Successfully Injected Native AMD FSR 2/3 ({0} files) into: {1}", copiedCount, targetDir));
+                Log(string.Format("✅ Successfully Injected Native {0} ({1} files) into: {2}", engineName, copiedCount, targetDir));
 
                 string msg = string.Format(
-                    "🎉 Native AMD FidelityFX FSR 2 / 3 Successfully Injected!\n\n" +
-                    "Game Folder: {0}\n\n" +
+                    "🎉 Native {0} Successfully Injected!\n\n" +
+                    "Game Folder: {1}\n\n" +
                     "HOW TO USE IN-GAME:\n" +
                     "1. Launch your game normally.\n" +
                     "2. Open Settings ➔ Graphics / Display.\n" +
-                    "3. Select 'DLSS' or 'FSR' in the Upscaling menu.\n" +
-                    "   (OptiScaler redirects the DLSS call directly to AMD FSR 3.1 with 3D Motion Vectors!)\n" +
-                    "4. In-Game Overlay: Press [Insert] or [End] key to open the OptiScaler in-game tuning menu.\n\n" +
+                    "3. Select 'DLSS' or 'FSR' or 'XeSS' in the Upscaling menu.\n" +
+                    "   (OptiScaler intercepts the call and runs {0} with 3D Motion Vectors!)\n" +
+                    "4. In-Game Tuning Menu: Press [Insert] or [End] key while in-game to adjust sharpness.\n\n" +
                     "Enjoy razor-sharp temporal upscaling on your Radeon Pro 560X!",
-                    targetDir);
+                    engineName, targetDir);
 
-                MessageBox.Show(msg, "FSR 2/3 Injection Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(msg, "Upscaler Injection Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
                 Log("❌ Injection failed: " + ex.Message);
-                MessageBox.Show("Failed to inject FSR: " + ex.Message, "Injection Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Failed to inject upscaler: " + ex.Message, "Injection Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -2488,6 +2576,10 @@ namespace RadeonPerformanceCenter
                     "amd_fidelityfx_vk.dll",
                     "amd_fidelityfx_upscaler_vk.dll",
                     "amd_fidelityfx_framegeneration_vk.dll",
+                    "libxess.dll",
+                    "libxess_fg.dll",
+                    "libxell.dll",
+                    "libxess_dx11.dll",
                     "dlssg_to_fsr3_amd_is_better.dll",
                     "fakenvapi.dll",
                     "fakenvapi.ini",
@@ -2511,7 +2603,7 @@ namespace RadeonPerformanceCenter
 
                 UpdateNativeFsrStatus(targetDir);
                 Log("🔄 Restored original game directory cleanly: " + targetDir);
-                MessageBox.Show("Successfully removed injected FSR files and restored original game files!", "Restoration Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Successfully removed injected upscaler files and restored original game files!", "Restoration Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
@@ -2524,31 +2616,290 @@ namespace RadeonPerformanceCenter
         {
             string guide =
                 "══════════════════════════════════════════════════════════════════════════\n" +
-                "       🎮 FSR COMPATIBILITY MATRIX: NATIVE INJECTOR vs MAGPIE\n" +
+                "       🎮 TEMPORAL UPSCALER COMPATIBILITY MATRIX: FSR vs XeSS vs MAGPIE\n" +
                 "══════════════════════════════════════════════════════════════════════════\n\n" +
-                "1. TIER 1: USE NATIVE FSR 2 / 3 INJECTOR (OptiScaler)\n" +
+                "1. TIER 1: NATIVE INTEL XESS 2.0 (AI Reconstruction - DP4a)\n" +
                 "--------------------------------------------------------------------------\n" +
-                "• Best For: Modern DirectX 12 / DirectX 11 games with DLSS or XeSS menus.\n" +
-                "• Examples: Cyberpunk 2077, The Witcher 3 Next-Gen, Red Dead Redemption 2,\n" +
-                "  Starfield, God of War, Spider-Man Remastered, Horizon Zero Dawn, Alan Wake 2.\n" +
-                "• How it works: Intercepts in-game motion vectors + depth buffers.\n" +
-                "• Benefits: Razor-sharp geometry, zero shimmering, native resolution HUD/Text,\n" +
-                "  and zero external window capture latency.\n" +
-                "• Hotkey in-game: Press [Insert] or [End] to open OptiScaler live menu!\n\n" +
-                "2. TIER 2: USE UNIVERSAL SPATIAL FSR (Magpie Engine Above)\n" +
+                "• Best For: Games with thin foliage, fences, fine meshes, and power lines.\n" +
+                "• Why it excels: Uses Intel's open DP4a AI model (supported on Radeon 560X)\n" +
+                "  to deliver superior anti-aliasing with almost ZERO temporal shimmering!\n" +
+                "• Games: Cyberpunk 2077, Spider-Man, Horizon Zero Dawn, God of War, Hogwarts.\n\n" +
+                "2. TIER 2: NATIVE AMD FIDELITYFX FSR 3.1\n" +
+                "--------------------------------------------------------------------------\n" +
+                "• Best For: Maximum raw FPS gain and lower shader execution overhead.\n" +
+                "• Games: The Witcher 3, Starfield, Red Dead Redemption 2, Avatar, Alan Wake 2.\n\n" +
+                "3. TIER 3: UNIVERSAL SPATIAL FSR (Magpie Engine Above)\n" +
                 "--------------------------------------------------------------------------\n" +
                 "• Best For: Games without temporal upscaling support, older DX9/11 titles,\n" +
                 "  OpenGL/Vulkan titles, and Console Emulators.\n" +
                 "• Examples: GTA V, Skyrim, Fallout 4, RPCS3 (PS3), PCSX2 (PS2), Yuzu/Ryujinx.\n" +
-                "• How it works: 100% universal 2D window capture with AMD FSR EASU + RCAS.\n" +
                 "• Hotkey: Press [Alt + Shift + A] / [Option + Shift + A] to upscale!\n\n" +
-                "3. WHERE WINDS MEET SPECIFIC RULE:\n" +
+                "4. WHERE WINDS MEET SPECIFIC RULE:\n" +
                 "--------------------------------------------------------------------------\n" +
                 "• Where Winds Meet ALREADY has native AMD FidelityFX FSR 2/3 built into its\n" +
                 "  engine binaries! Simply enable 'AMD FSR' in the in-game Graphics menu.\n" +
                 "• DO NOT run Magpie on Where Winds Meet to prevent double-upscaling overhead!";
 
-            MessageBox.Show(guide, "FSR Technology & Compatibility Guide", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(guide, "Upscaler Technology & Compatibility Guide", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        #endregion
+
+        #region Where Winds Meet Shield & Optimizer
+        private Panel BuildWhereWindsMeetPanel()
+        {
+            Panel pnl = new Panel();
+            pnl.Size = new Size(1060, 168);
+            pnl.BackColor = cCardBg;
+            pnl.Padding = new Padding(16);
+            pnl.Margin = new Padding(0, 0, 0, 14);
+
+            Label lblTitle = new Label { 
+                Text = "⚔️  WHERE WINDS MEET — SHADER SHIELD & 1-CLICK RESOLUTION OPTIMIZER", 
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), 
+                ForeColor = cGreen, 
+                Location = new Point(16, 12), 
+                AutoSize = true 
+            };
+            Label lblDesc = new Label { 
+                Text = "Lock custom 16:10 resolutions directly into win_config, and protect the DirectX 12 PSO cache to eliminate traversal stutter.", 
+                Font = new Font("Segoe UI", 8.2f), 
+                ForeColor = cTextMuted, 
+                Location = new Point(16, 34), 
+                AutoSize = true 
+            };
+
+            Label lblRes = new Label {
+                Text = "16:10 Resolution:",
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+                ForeColor = cTextMain,
+                Location = new Point(16, 62),
+                AutoSize = true
+            };
+
+            cmbWwmRes = new ComboBox {
+                Location = new Point(136, 58),
+                Size = new Size(240, 26),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                BackColor = Color.FromArgb(25, 30, 42),
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold)
+            };
+            cmbWwmRes.Items.Add("1440x900 (Balanced 16:10 - Recommended)");
+            cmbWwmRes.Items.Add("1280x800 (Performance 16:10 - High FPS)");
+            cmbWwmRes.Items.Add("1680x1050 (High Detail 16:10)");
+            cmbWwmRes.SelectedIndex = 0;
+
+            btnApplyWwmRes = CreateModernButton("⚡ APPLY RESOLUTION", Color.FromArgb(20, 120, 140), Color.White, 180, 32);
+            btnApplyWwmRes.Location = new Point(390, 56);
+            btnApplyWwmRes.Click += (s, e) => ApplyWhereWindsMeetResolution();
+
+            btnShieldPso = CreateModernButton("🛡️ BACKUP SHADER CACHE", Color.FromArgb(30, 120, 80), Color.White, 215, 32);
+            btnShieldPso.Location = new Point(582, 56);
+            btnShieldPso.Click += (s, e) => BackupWhereWindsMeetPsoCache();
+
+            btnRestorePso = CreateModernButton("🔄 RESTORE CACHE", Color.FromArgb(45, 50, 68), cTextMain, 180, 32);
+            btnRestorePso.Location = new Point(810, 56);
+            btnRestorePso.Click += (s, e) => RestoreWhereWindsMeetPsoCache();
+
+            lblWwmStatus = new Label {
+                Text = "Status: Detecting Where Winds Meet installation and shader cache...",
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
+                ForeColor = cYellow,
+                Location = new Point(16, 98),
+                AutoSize = true
+            };
+
+            Label lblTip = new Label {
+                Text = "💡 Pro-Tip: In-game recommended: Textures=Med, Shadows/Fog=Low, Ray Tracing=OFF, AMD FSR=Balanced. Run Fan Turbo before launch!",
+                Font = new Font("Segoe UI", 8f),
+                ForeColor = cTextMuted,
+                Location = new Point(16, 126),
+                Size = new Size(1020, 30)
+            };
+
+            pnl.Controls.AddRange(new Control[] {
+                lblTitle, lblDesc, lblRes, cmbWwmRes, btnApplyWwmRes, btnShieldPso, btnRestorePso,
+                lblWwmStatus, lblTip
+            });
+
+            pnl.Paint += (s, e) => {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnl.Width - 1, pnl.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 8))
+                {
+                    using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawPath(p, path);
+                }
+            };
+
+            UpdateWhereWindsMeetStatus();
+
+            return pnl;
+        }
+
+        private void UpdateWhereWindsMeetStatus()
+        {
+            if (lblWwmStatus == null) return;
+            string cfgPath = FindWhereWindsMeetWinConfig();
+            if (string.IsNullOrEmpty(cfgPath))
+            {
+                lblWwmStatus.Text = "Status: Where Winds Meet installation not detected in Epic Games libraries.";
+                lblWwmStatus.ForeColor = cTextMuted;
+                return;
+            }
+
+            string currentRes = "Unknown";
+            try
+            {
+                string json = File.ReadAllText(cfgPath);
+                Match mW = Regex.Match(json, @"""w""\s*:\s*(\d+)");
+                Match mH = Regex.Match(json, @"""h""\s*:\s*(\d+)");
+                if (mW.Success && mH.Success)
+                {
+                    currentRes = mW.Groups[1].Value + "x" + mH.Groups[1].Value;
+                }
+            }
+            catch { }
+
+            string psoDir = Path.Combine(Path.GetDirectoryName(cfgPath), @"Cache\LocalPSO");
+            string psoFile = Path.Combine(psoDir, "dx12.pso");
+            string bakFile = Path.Combine(psoDir, "dx12.pso.shield_bak");
+
+            bool hasPso = File.Exists(psoFile);
+            bool hasBak = File.Exists(bakFile);
+
+            long psoSize = hasPso ? (new FileInfo(psoFile).Length / 1024) : 0;
+            string shieldState = hasBak ? "🛡️ SHIELD ACTIVE (Backup Saved)" : "No Shield Backup Yet";
+
+            lblWwmStatus.Text = string.Format("Status: Active Window: {0} | PSO Cache: {1} ({2} KB) | {3}",
+                currentRes, hasPso ? "Ready" : "Missing", psoSize, shieldState);
+            lblWwmStatus.ForeColor = hasBak ? cGreen : cYellow;
+        }
+
+        private void ApplyWhereWindsMeetResolution()
+        {
+            string cfgPath = FindWhereWindsMeetWinConfig();
+            if (string.IsNullOrEmpty(cfgPath))
+            {
+                MessageBox.Show("Where Winds Meet installation not found.", "Install Not Found", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (Process.GetProcessesByName("wwm").Length > 0)
+            {
+                MessageBox.Show("wwm.exe is currently running!\nPlease exit Where Winds Meet first so the game does not overwrite win_config on shutdown.",
+                    "Game Is Running", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            int w = 1440;
+            int h = 900;
+            if (cmbWwmRes != null)
+            {
+                if (cmbWwmRes.SelectedIndex == 1) { w = 1280; h = 800; }
+                else if (cmbWwmRes.SelectedIndex == 2) { w = 1680; h = 1050; }
+                else { w = 1440; h = 900; }
+            }
+
+            try
+            {
+                string json = string.Format("{{\"w\":{0},\"h\":{1},\"winw\":{0},\"winh\":{1}}}", w, h);
+                File.WriteAllText(cfgPath, json, new System.Text.UTF8Encoding(false));
+                Log(string.Format("✅ Locked Where Winds Meet resolution -> {0}x{1} 16:10", w, h));
+                UpdateWhereWindsMeetStatus();
+                MessageBox.Show(string.Format("Successfully locked Where Winds Meet to {0}x{1} (16:10)!\n\nThe game will now launch at this exact resolution without stretching or overheating.", w, h),
+                    "Resolution Applied", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                Log("❌ Failed to write win_config: " + ex.Message);
+                MessageBox.Show("Failed to write config: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void BackupWhereWindsMeetPsoCache()
+        {
+            string cfgPath = FindWhereWindsMeetWinConfig();
+            if (string.IsNullOrEmpty(cfgPath))
+            {
+                MessageBox.Show("Where Winds Meet installation not found.", "Install Not Found", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string psoDir = Path.Combine(Path.GetDirectoryName(cfgPath), @"Cache\LocalPSO");
+            string psoFile = Path.Combine(psoDir, "dx12.pso");
+            string psolibFile = Path.Combine(psoDir, "dx12.psolib");
+
+            if (!File.Exists(psoFile))
+            {
+                MessageBox.Show("No compiled dx12.pso cache found yet.\nLaunch the game once so it compiles initial shaders, then click Backup!",
+                    "Cache Not Found", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            try
+            {
+                File.Copy(psoFile, Path.Combine(psoDir, "dx12.pso.shield_bak"), true);
+                if (File.Exists(psolibFile))
+                {
+                    File.Copy(psolibFile, Path.Combine(psoDir, "dx12.psolib.shield_bak"), true);
+                }
+                Log("🛡️ Successfully backed up Where Winds Meet DirectX 12 PSO cache!");
+                UpdateWhereWindsMeetStatus();
+                MessageBox.Show("Shader Cache (PSO Shield) successfully backed up!\n\nYour compiled shaders are safely stored. If an update or patch clears your shaders, click 'RESTORE CACHE' to instantly recover zero-stutter performance.",
+                    "Shader Shield Active", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                Log("❌ PSO backup error: " + ex.Message);
+                MessageBox.Show("Failed to backup PSO cache: " + ex.Message, "Backup Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void RestoreWhereWindsMeetPsoCache()
+        {
+            string cfgPath = FindWhereWindsMeetWinConfig();
+            if (string.IsNullOrEmpty(cfgPath))
+            {
+                MessageBox.Show("Where Winds Meet installation not found.", "Install Not Found", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (Process.GetProcessesByName("wwm").Length > 0)
+            {
+                MessageBox.Show("wwm.exe is currently running!\nPlease exit Where Winds Meet before restoring shader cache.",
+                    "Game Is Running", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string psoDir = Path.Combine(Path.GetDirectoryName(cfgPath), @"Cache\LocalPSO");
+            string bakPso = Path.Combine(psoDir, "dx12.pso.shield_bak");
+            string bakLib = Path.Combine(psoDir, "dx12.psolib.shield_bak");
+
+            if (!File.Exists(bakPso))
+            {
+                MessageBox.Show("No shield backup (dx12.pso.shield_bak) found.\nClick 'BACKUP SHADER CACHE' first when your game runs smoothly!",
+                    "No Backup Found", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            try
+            {
+                File.Copy(bakPso, Path.Combine(psoDir, "dx12.pso"), true);
+                if (File.Exists(bakLib))
+                {
+                    File.Copy(bakLib, Path.Combine(psoDir, "dx12.psolib"), true);
+                }
+                Log("🔄 Restored Where Winds Meet DirectX 12 PSO cache from shield backup.");
+                UpdateWhereWindsMeetStatus();
+                MessageBox.Show("DirectX 12 PSO Shader Cache successfully restored!\n\nThe game will now boot with all precompiled shaders ready.",
+                    "Cache Restored", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                Log("❌ PSO restore error: " + ex.Message);
+                MessageBox.Show("Failed to restore PSO cache: " + ex.Message, "Restore Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
         #endregion
 
