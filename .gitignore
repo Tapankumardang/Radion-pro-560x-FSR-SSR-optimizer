@@ -3,6 +3,8 @@
 *.suo
 *.user
 *.pdb
+*_prev.exe
+*_old.exe
 .vs/
 [Bb]in/
 [Oo]bj/

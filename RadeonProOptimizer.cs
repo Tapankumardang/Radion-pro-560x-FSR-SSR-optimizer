@@ -203,19 +203,59 @@ namespace RadeonPerformanceCenter
         private bool AppStillIdle { get { NativeMessage msg; return !PeekMessage(out msg, IntPtr.Zero, 0, 0, 0); } }
         #endregion
 
-        #region Color Palette (Radeon Dark Theme)
-        private Color cBg = Color.FromArgb(16, 17, 22);
-        private Color cCardBg = Color.FromArgb(24, 26, 34);
-        private Color cCardInner = Color.FromArgb(19, 20, 27);
-        private Color cBorder = Color.FromArgb(45, 48, 60);
-        private Color cRadeonRed = Color.FromArgb(224, 17, 95); // Radeon Crimson
-        private Color cGreen = Color.FromArgb(74, 222, 128);
-        private Color cCyan = Color.FromArgb(56, 189, 248);
-        private Color cYellow = Color.FromArgb(250, 204, 21);
-        private Color cTextMain = Color.FromArgb(241, 245, 249);
-        private Color cTextMuted = Color.FromArgb(148, 163, 184);
-        private Color cNavActive = Color.FromArgb(38, 42, 54);
-        private Color cNavHover = Color.FromArgb(30, 33, 44);
+        #region Color Palette (Dark Obsidian & Radeon Crimson Executive Theme)
+        private Color cBg = Color.FromArgb(12, 14, 20);           // Deep Obsidian Canvas
+        private Color cCardBg = Color.FromArgb(20, 24, 36);       // Elevated Surface
+        private Color cCardInner = Color.FromArgb(15, 18, 28);    // Inner Wells / Inputs
+        private Color cCardHover = Color.FromArgb(28, 34, 50);    // Hover Surface
+        private Color cBorder = Color.FromArgb(38, 44, 62);       // Subtle Obsidian Border
+        private Color cBorderHighlight = Color.FromArgb(58, 68, 96);
+        private Color cRadeonRed = Color.FromArgb(224, 26, 43);   // Official Radeon Crimson
+        private Color cRedHover = Color.FromArgb(245, 45, 60);
+        private Color cGreen = Color.FromArgb(16, 185, 129);      // Emerald Active
+        private Color cCyan = Color.FromArgb(0, 210, 237);        // Ice Cyan Telemetry
+        private Color cYellow = Color.FromArgb(245, 158, 11);     // Amber Warning
+        private Color cTextMain = Color.FromArgb(243, 244, 246);  // High Contrast Text
+        private Color cTextMuted = Color.FromArgb(156, 163, 175); // Muted Secondary Text
+        private Color cNavActive = Color.FromArgb(26, 32, 48);
+        private Color cNavHover = Color.FromArgb(22, 27, 40);
+        #endregion
+
+        #region UI Rendering & Geometry Helpers
+        public static GraphicsPath GetRoundedPath(Rectangle rect, int radius)
+        {
+            GraphicsPath path = new GraphicsPath();
+            if (rect.Width <= 0 || rect.Height <= 0) return path;
+            int r = Math.Min(radius, Math.Min(rect.Width / 2, rect.Height / 2));
+            if (r <= 0)
+            {
+                path.AddRectangle(rect);
+                return path;
+            }
+            int d = r * 2;
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        public static Color LightenColor(Color c, float amount)
+        {
+            int r = Math.Min(255, (int)(c.R + (255 - c.R) * amount));
+            int g = Math.Min(255, (int)(c.G + (255 - c.G) * amount));
+            int b = Math.Min(255, (int)(c.B + (255 - c.B) * amount));
+            return Color.FromArgb(c.A, r, g, b);
+        }
+
+        public static Color DarkenColor(Color c, float amount)
+        {
+            int r = Math.Max(0, (int)(c.R * (1f - amount)));
+            int g = Math.Max(0, (int)(c.G * (1f - amount)));
+            int b = Math.Max(0, (int)(c.B * (1f - amount)));
+            return Color.FromArgb(c.A, r, g, b);
+        }
         #endregion
 
         // Navigation state
@@ -297,6 +337,11 @@ namespace RadeonPerformanceCenter
         private const int HOTKEY_MINIHUD_ID = 0x2001;
         #endregion
 
+        #region Global Header Telemetry Badges
+        private Label lblHeaderCapBadge;
+        private Label lblHeaderClockBadge;
+        #endregion
+
         public UnifiedMainForm()
         {
             this.Text = "Radeon Pro 560X — All-In-One GPU Performance Center";
@@ -356,34 +401,48 @@ namespace RadeonPerformanceCenter
 
         private void BuildMainShell()
         {
-            // Root Container: Top Nav Bar (52px) + Main Content Area
+            // Root Container: Top Nav Bar (64px) + Main Content Area
             TableLayoutPanel root = new TableLayoutPanel();
             root.Dock = DockStyle.Fill;
             root.RowCount = 2;
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 56f));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 64f));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             this.Controls.Add(root);
 
             // 1. Navigation Header
             Panel navBar = new Panel();
             navBar.Dock = DockStyle.Fill;
-            navBar.BackColor = Color.FromArgb(20, 22, 28);
-            navBar.Padding = new Padding(12, 6, 12, 6);
+            navBar.BackColor = Color.FromArgb(16, 19, 28);
+            navBar.Padding = new Padding(12, 8, 12, 8);
             root.Controls.Add(navBar, 0, 0);
 
-            // Brand Label
+            // Brand Header Container
+            Panel pnlBrand = new Panel();
+            pnlBrand.Location = new Point(14, 10);
+            pnlBrand.Size = new Size(215, 46);
+            pnlBrand.BackColor = Color.Transparent;
+            navBar.Controls.Add(pnlBrand);
+
             Label lblBrand = new Label();
             lblBrand.Text = "RADEON PRO 560X";
-            lblBrand.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
+            lblBrand.Font = new Font("Segoe UI", 12.5f, FontStyle.Bold);
             lblBrand.ForeColor = cRadeonRed;
             lblBrand.AutoSize = true;
-            lblBrand.Location = new Point(14, 15);
-            navBar.Controls.Add(lblBrand);
+            lblBrand.Location = new Point(0, 2);
+            pnlBrand.Controls.Add(lblBrand);
+
+            Label lblBrandSub = new Label();
+            lblBrandSub.Text = "POLARIS 21 • 4GB GDDR5 • BOOT CAMP";
+            lblBrandSub.Font = new Font("Segoe UI", 7.2f, FontStyle.Bold);
+            lblBrandSub.ForeColor = Color.FromArgb(120, 135, 160);
+            lblBrandSub.AutoSize = true;
+            lblBrandSub.Location = new Point(1, 26);
+            pnlBrand.Controls.Add(lblBrandSub);
 
             // Nav Buttons Container
             FlowLayoutPanel pnlTabs = new FlowLayoutPanel();
-            pnlTabs.Location = new Point(230, 8);
-            pnlTabs.Size = new Size(880, 42);
+            pnlTabs.Location = new Point(234, 11);
+            pnlTabs.Size = new Size(710, 46);
             pnlTabs.FlowDirection = FlowDirection.LeftToRight;
             navBar.Controls.Add(pnlTabs);
 
@@ -394,6 +453,39 @@ namespace RadeonPerformanceCenter
             navButtons[3] = CreateNavButton("📖  DRIVER GUIDE", 3);
 
             foreach (Button btn in navButtons) pnlTabs.Controls.Add(btn);
+
+            // Right-side Status Badges Container
+            FlowLayoutPanel pnlQuickStatus = new FlowLayoutPanel();
+            pnlQuickStatus.Location = new Point(948, 12);
+            pnlQuickStatus.Size = new Size(165, 42);
+            pnlQuickStatus.FlowDirection = FlowDirection.RightToLeft;
+            navBar.Controls.Add(pnlQuickStatus);
+
+            lblHeaderCapBadge = new Label();
+            lblHeaderCapBadge.Text = "🛡️ 99% CAP";
+            lblHeaderCapBadge.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
+            lblHeaderCapBadge.ForeColor = cGreen;
+            lblHeaderCapBadge.BackColor = Color.FromArgb(16, 32, 26);
+            lblHeaderCapBadge.Padding = new Padding(6, 4, 6, 4);
+            lblHeaderCapBadge.AutoSize = true;
+            pnlQuickStatus.Controls.Add(lblHeaderCapBadge);
+
+            lblHeaderClockBadge = new Label();
+            lblHeaderClockBadge.Text = "⚡ 1004 MHz";
+            lblHeaderClockBadge.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
+            lblHeaderClockBadge.ForeColor = cCyan;
+            lblHeaderClockBadge.BackColor = Color.FromArgb(16, 26, 38);
+            lblHeaderClockBadge.Padding = new Padding(6, 4, 6, 4);
+            lblHeaderClockBadge.AutoSize = true;
+            pnlQuickStatus.Controls.Add(lblHeaderClockBadge);
+
+            // Bottom border line for header
+            navBar.Paint += (s, e) => {
+                using (Pen p = new Pen(cBorder, 1))
+                {
+                    e.Graphics.DrawLine(p, 0, navBar.Height - 1, navBar.Width, navBar.Height - 1);
+                }
+            };
 
             // 2. Content Panels Container
             Panel contentContainer = new Panel();
@@ -421,12 +513,26 @@ namespace RadeonPerformanceCenter
             Button btn = new Button();
             btn.Text = text;
             btn.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            btn.Size = new Size(170, 38);
+            btn.Size = new Size(172, 42);
             btn.FlatStyle = FlatStyle.Flat;
             btn.FlatAppearance.BorderSize = 0;
             btn.Cursor = Cursors.Hand;
             btn.ForeColor = (index == 0) ? Color.White : cTextMuted;
             btn.BackColor = (index == 0) ? cNavActive : Color.Transparent;
+
+            btn.Paint += (s, e) => {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                bool isActive = (currentTabIndex == index);
+                if (isActive)
+                {
+                    using (SolidBrush indBrush = new SolidBrush(cRadeonRed))
+                    {
+                        g.FillRectangle(indBrush, 12, btn.Height - 3, btn.Width - 24, 3);
+                    }
+                }
+            };
+
             btn.Click += (s, e) => SwitchTab(index);
             return btn;
         }
@@ -439,6 +545,7 @@ namespace RadeonPerformanceCenter
                 tabPanels[i].Visible = (i == index);
                 navButtons[i].BackColor = (i == index) ? cNavActive : Color.Transparent;
                 navButtons[i].ForeColor = (i == index) ? Color.White : cTextMuted;
+                navButtons[i].Invalidate();
             }
 
             if (index == 1) // Benchmark tab active
@@ -462,9 +569,9 @@ namespace RadeonPerformanceCenter
             TableLayoutPanel mainLayout = new TableLayoutPanel();
             mainLayout.Dock = DockStyle.Fill;
             mainLayout.RowCount = 4;
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 88f));  // Metrics
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48f));  // Master Buttons
-            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 435f)); // Tweak Cards (2x5)
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 92f));  // Metrics
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));  // Master Buttons
+            mainLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 455f)); // Tweak Cards (2x5)
             mainLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));  // Console Log
             root.Controls.Add(mainLayout);
 
@@ -475,23 +582,24 @@ namespace RadeonPerformanceCenter
             FlowLayoutPanel pnlMaster = new FlowLayoutPanel();
             pnlMaster.Dock = DockStyle.Fill;
             pnlMaster.FlowDirection = FlowDirection.LeftToRight;
+            pnlMaster.Padding = new Padding(2, 4, 2, 4);
 
-            Button btnApplyAll = CreateModernButton("🚀  APPLY ALL", Color.FromArgb(20, 140, 80), Color.White, 150, 40);
+            Button btnApplyAll = CreateModernButton("🚀  APPLY ALL", Color.FromArgb(16, 185, 129), Color.White, 160, 42);
             btnApplyAll.Click += (s, e) => ApplyAllOptimizations();
 
-            Button btnRestore = CreateModernButton("↺  RESTORE DEFAULTS", Color.FromArgb(70, 75, 90), Color.FromArgb(220, 225, 235), 168, 40);
+            Button btnRestore = CreateModernButton("↺  RESTORE DEFAULTS", Color.FromArgb(45, 52, 70), cTextMain, 175, 42);
             btnRestore.Click += (s, e) => RestoreDefaults();
 
-            Button btnRefresh = CreateModernButton("🔄  REFRESH", Color.FromArgb(40, 45, 60), cCyan, 110, 40);
+            Button btnRefresh = CreateModernButton("🔄  REFRESH", Color.FromArgb(24, 30, 44), cCyan, 120, 42);
             btnRefresh.Click += (s, e) => { RefreshAllOptimizerStates(); Log("Refreshed system and optimization states."); };
 
-            btnToggleMiniHud = CreateModernButton("🔥  MINI-HUD: OFF", Color.FromArgb(170, 40, 40), Color.White, 154, 40);
+            btnToggleMiniHud = CreateModernButton("🔥  MINI-HUD: OFF", Color.FromArgb(180, 25, 35), Color.White, 155, 42);
             btnToggleMiniHud.Click += (s, e) => ToggleMiniHud();
 
-            btnFanTurboHelper = CreateModernButton("❄️  FAN TURBO", Color.FromArgb(30, 90, 160), Color.White, 134, 40);
+            btnFanTurboHelper = CreateModernButton("❄️  FAN TURBO", Color.FromArgb(24, 88, 160), Color.White, 145, 42);
             btnFanTurboHelper.Click += (s, e) => OnFanTurboClick();
 
-            btnFramePacingGuardTab1 = CreateModernButton("🔒  30 FPS GUARD: OFF", Color.FromArgb(45, 50, 68), cTextMain, 210, 40);
+            btnFramePacingGuardTab1 = CreateModernButton("🔒  30 FPS GUARD: OFF", Color.FromArgb(36, 42, 58), cTextMain, 225, 42);
             btnFramePacingGuardTab1.Click += (s, e) => ToggleFramePacingGuard();
 
             pnlMaster.Controls.Add(btnApplyAll);
@@ -557,15 +665,66 @@ namespace RadeonPerformanceCenter
 
             mainLayout.Controls.Add(cards, 0, 2);
 
-            // Row 3: Activity Log
+            // Row 3: Activity Log & Terminal Console
+            Panel pnlLogContainer = new Panel();
+            pnlLogContainer.Dock = DockStyle.Fill;
+            pnlLogContainer.BackColor = Color.FromArgb(10, 12, 16);
+            pnlLogContainer.Padding = new Padding(1);
+            pnlLogContainer.Margin = new Padding(4, 6, 4, 4);
+
+            Panel pnlLogHeader = new Panel();
+            pnlLogHeader.Dock = DockStyle.Top;
+            pnlLogHeader.Height = 26;
+            pnlLogHeader.BackColor = Color.FromArgb(16, 20, 28);
+            pnlLogHeader.Padding = new Padding(8, 4, 8, 4);
+
+            Label lblLogTitle = new Label { 
+                Text = "●  SYSTEM DIAGNOSTIC & EVENT CONSOLE", 
+                Font = new Font("Segoe UI", 7.8f, FontStyle.Bold), 
+                ForeColor = cGreen, 
+                Dock = DockStyle.Left, 
+                AutoSize = true 
+            };
+            pnlLogHeader.Controls.Add(lblLogTitle);
+
+            Button btnClearLog = new Button {
+                Text = "Clear",
+                Font = new Font("Segoe UI", 7.5f),
+                ForeColor = cTextMuted,
+                BackColor = Color.Transparent,
+                FlatStyle = FlatStyle.Flat,
+                Size = new Size(50, 20),
+                Dock = DockStyle.Right,
+                Cursor = Cursors.Hand
+            };
+            btnClearLog.FlatAppearance.BorderSize = 0;
+            btnClearLog.Click += (s, e) => { if (txtLog != null) txtLog.Clear(); };
+            pnlLogHeader.Controls.Add(btnClearLog);
+
+            pnlLogContainer.Controls.Add(pnlLogHeader);
+
             txtLog = new RichTextBox();
             txtLog.Dock = DockStyle.Fill;
-            txtLog.BackColor = Color.FromArgb(12, 13, 16);
-            txtLog.ForeColor = Color.FromArgb(160, 230, 175);
+            txtLog.BackColor = Color.FromArgb(10, 12, 16);
+            txtLog.ForeColor = Color.FromArgb(52, 211, 153);
             txtLog.Font = new Font("Consolas", 9f);
             txtLog.ReadOnly = true;
             txtLog.BorderStyle = BorderStyle.None;
-            mainLayout.Controls.Add(txtLog, 0, 3);
+            pnlLogContainer.Controls.Add(txtLog);
+            txtLog.BringToFront();
+
+            pnlLogContainer.Paint += (s, e) => {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnlLogContainer.Width - 1, pnlLogContainer.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 6))
+                {
+                    using (Pen pen = new Pen(cBorder, 1))
+                        g.DrawPath(pen, path);
+                }
+            };
+
+            mainLayout.Controls.Add(pnlLogContainer, 0, 3);
 
             return root;
         }
@@ -581,23 +740,25 @@ namespace RadeonPerformanceCenter
 
             // GPU Box
             Panel pGpu = CreateTelemetryCard("GPU & DRIVER STATUS");
-            lblGpuName = new Label { Text = "Radeon Pro 560X (4GB VRAM)", Font = new Font("Segoe UI", 10f, FontStyle.Bold), ForeColor = cTextMain, Location = new Point(12, 28), AutoSize = true };
-            lblGpuDriver = new Label { Text = "Driver: Detecting...", Font = new Font("Segoe UI", 8.5f), ForeColor = cCyan, Location = new Point(12, 52), AutoSize = true };
-            lblPowerPlan = new Label { Text = "Plan: Detecting...", Font = new Font("Segoe UI", 8.5f), ForeColor = cTextMuted, Location = new Point(12, 68), AutoSize = true };
+            lblGpuName = new Label { Text = "Radeon Pro 560X (4GB VRAM)", Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), ForeColor = cTextMain, Location = new Point(14, 26), AutoSize = true };
+            lblGpuDriver = new Label { Text = "Driver: Detecting...", Font = new Font("Segoe UI", 8.5f), ForeColor = cCyan, Location = new Point(14, 48), AutoSize = true };
+            lblPowerPlan = new Label { Text = "Plan: Detecting...", Font = new Font("Segoe UI", 8.2f), ForeColor = cTextMuted, Location = new Point(14, 66), AutoSize = true };
             pGpu.Controls.AddRange(new Control[] { lblGpuName, lblGpuDriver, lblPowerPlan });
             bar.Controls.Add(pGpu, 0, 0);
 
             // CPU Load Box
             Panel pCpu = CreateTelemetryCard("LIVE CPU (CORE i9-8950HK)");
-            lblCpuUsage = new Label { Text = "0 %", Font = new Font("Segoe UI", 13f, FontStyle.Bold), ForeColor = cGreen, Location = new Point(12, 28), AutoSize = true };
-            prgCpu = new ProgressBar { Location = new Point(12, 58), Size = new Size(260, 14), Style = ProgressBarStyle.Continuous };
+            lblCpuUsage = new Label { Text = "0 %", Font = new Font("Segoe UI", 14f, FontStyle.Bold), ForeColor = cGreen, Location = new Point(14, 24), AutoSize = true };
+            prgCpu = new ProgressBar { Location = new Point(14, 58), Size = new Size(260, 14), Style = ProgressBarStyle.Continuous };
+            prgCpu.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             pCpu.Controls.AddRange(new Control[] { lblCpuUsage, prgCpu });
             bar.Controls.Add(pCpu, 1, 0);
 
             // RAM Usage Box
             Panel pRam = CreateTelemetryCard("SYSTEM MEMORY (RAM)");
-            lblRamUsage = new Label { Text = "0.0 / 0.0 GB (0%)", Font = new Font("Segoe UI", 12f, FontStyle.Bold), ForeColor = cCyan, Location = new Point(12, 28), AutoSize = true };
-            prgRam = new ProgressBar { Location = new Point(12, 58), Size = new Size(260, 14), Style = ProgressBarStyle.Continuous };
+            lblRamUsage = new Label { Text = "0.0 / 0.0 GB (0%)", Font = new Font("Segoe UI", 13f, FontStyle.Bold), ForeColor = cCyan, Location = new Point(14, 24), AutoSize = true };
+            prgRam = new ProgressBar { Location = new Point(14, 58), Size = new Size(260, 14), Style = ProgressBarStyle.Continuous };
+            prgRam.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             pRam.Controls.AddRange(new Control[] { lblRamUsage, prgRam });
             bar.Controls.Add(pRam, 2, 0);
 
@@ -610,18 +771,25 @@ namespace RadeonPerformanceCenter
             p.Dock = DockStyle.Fill;
             p.BackColor = cCardBg;
             p.Padding = new Padding(12);
+            p.Margin = new Padding(4);
 
             Label lbl = new Label();
             lbl.Text = title;
-            lbl.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
-            lbl.ForeColor = cTextMuted;
-            lbl.Location = new Point(12, 8);
+            lbl.Font = new Font("Segoe UI", 7.8f, FontStyle.Bold);
+            lbl.ForeColor = Color.FromArgb(130, 145, 170);
+            lbl.Location = new Point(14, 8);
             lbl.AutoSize = true;
             p.Controls.Add(lbl);
 
             p.Paint += (s, e) => {
-                using (Pen pen = new Pen(cBorder, 1))
-                    e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, p.Width - 1, p.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 8))
+                {
+                    using (Pen pen = new Pen(cBorder, 1))
+                        g.DrawPath(pen, path);
+                }
             };
             return p;
         }
@@ -629,26 +797,57 @@ namespace RadeonPerformanceCenter
         private Panel CreateTweakCard(string title, string desc, out Label lblStatus, out Button btnToggle, EventHandler onClick)
         {
             Panel p = new Panel();
-            p.Size = new Size(420, 82);
+            p.Size = new Size(420, 84);
             p.Dock = DockStyle.Fill;
             p.BackColor = cCardBg;
-            p.Padding = new Padding(10);
+            p.Padding = new Padding(12);
             p.Margin = new Padding(4);
 
-            Label lblTitle = new Label { Text = title, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), ForeColor = cTextMain, Location = new Point(12, 6), AutoSize = true };
-            Label lblDesc = new Label { Text = desc, Font = new Font("Segoe UI", 8f), ForeColor = cTextMuted, Location = new Point(12, 24), Size = new Size(280, 28) };
+            Label lblTitle = new Label { 
+                Text = title, 
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), 
+                ForeColor = cTextMain, 
+                Location = new Point(14, 8), 
+                AutoSize = true 
+            };
+            Label lblDesc = new Label { 
+                Text = desc, 
+                Font = new Font("Segoe UI", 8.2f), 
+                ForeColor = cTextMuted, 
+                Location = new Point(14, 28), 
+                Size = new Size(320, 26) 
+            };
 
-            lblStatus = new Label { Text = "Detecting...", Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = cYellow, Location = new Point(12, 54), AutoSize = true };
+            lblStatus = new Label { 
+                Text = "Detecting...", 
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), 
+                ForeColor = cYellow, 
+                Location = new Point(14, 56), 
+                AutoSize = true 
+            };
 
-            btnToggle = CreateModernButton("Toggle", Color.FromArgb(40, 45, 60), cTextMain, 122, 28);
-            btnToggle.Location = new Point(286, 46);
-            btnToggle.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnToggle = CreateModernButton("Toggle", Color.FromArgb(32, 38, 54), cTextMain, 126, 30);
+            btnToggle.Location = new Point(370, 46);
+            btnToggle.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btnToggle.Click += onClick;
 
-            p.Controls.AddRange(new Control[] { lblTitle, lblDesc, lblStatus, btnToggle });
+            Button capturedBtn = btnToggle;
+            p.Controls.AddRange(new Control[] { lblTitle, lblDesc, lblStatus, capturedBtn });
+
+            p.Resize += (s, e) => {
+                lblDesc.Width = Math.Max(180, p.Width - 150);
+                capturedBtn.Location = new Point(p.Width - capturedBtn.Width - 14, Math.Max(20, (p.Height - capturedBtn.Height) / 2 + 10));
+            };
+
             p.Paint += (s, e) => {
-                using (Pen pen = new Pen(cBorder, 1))
-                    e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, p.Width - 1, p.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 8))
+                {
+                    using (Pen pen = new Pen(cBorder, 1))
+                        g.DrawPath(pen, path);
+                }
             };
             return p;
         }
@@ -676,25 +875,75 @@ namespace RadeonPerformanceCenter
             left.Margin = new Padding(12);
             layout.Controls.Add(left, 0, 0);
 
+            Panel pnlVpContainer = new Panel();
+            pnlVpContainer.Dock = DockStyle.Fill;
+            pnlVpContainer.BackColor = Color.Black;
+            pnlVpContainer.Margin = new Padding(0, 0, 0, 8);
+
+            Panel pnlVpHdr = new Panel();
+            pnlVpHdr.Dock = DockStyle.Top;
+            pnlVpHdr.Height = 24;
+            pnlVpHdr.BackColor = Color.FromArgb(16, 20, 28);
+            Label lblVpHdr = new Label { 
+                Text = "🎮  REAL-TIME 3D PARTICLE & SSR SHADER VIEWPORT (POLARIS 21 ENGINE)", 
+                Font = new Font("Segoe UI", 7.8f, FontStyle.Bold), 
+                ForeColor = cCyan, 
+                Location = new Point(8, 4), 
+                AutoSize = true 
+            };
+            pnlVpHdr.Controls.Add(lblVpHdr);
+            pnlVpContainer.Controls.Add(pnlVpHdr);
+
             glRenderPanel = new Panel();
             glRenderPanel.Dock = DockStyle.Fill;
             glRenderPanel.BackColor = Color.Black;
             glRenderPanel.Resize += (s, e) => ResizeGL();
-            left.Controls.Add(glRenderPanel, 0, 0);
+            pnlVpContainer.Controls.Add(glRenderPanel);
+            glRenderPanel.BringToFront();
+
+            pnlVpContainer.Paint += (s, e) => {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnlVpContainer.Width - 1, pnlVpContainer.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 6))
+                {
+                    using (Pen pen = new Pen(cBorder, 1))
+                        g.DrawPath(pen, path);
+                }
+            };
+
+            left.Controls.Add(pnlVpContainer, 0, 0);
 
             Panel pnlGraph = new Panel();
             pnlGraph.Dock = DockStyle.Fill;
             pnlGraph.BackColor = cCardBg;
             pnlGraph.Padding = new Padding(8);
 
-            Label lblGraphHdr = new Label { Text = "REAL-TIME FRAMETIME GRAPH (ms) — Flat line = Zero Stutter", Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = cTextMuted, Dock = DockStyle.Top, Height = 22 };
+            Label lblGraphHdr = new Label { 
+                Text = "REAL-TIME FRAMETIME GRAPH (ms) — Flat line = Zero Stutter", 
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), 
+                ForeColor = cTextMuted, 
+                Dock = DockStyle.Top, 
+                Height = 22 
+            };
             pnlGraph.Controls.Add(lblGraphHdr);
 
             graphBox = new PictureBox();
             graphBox.Dock = DockStyle.Fill;
-            graphBox.BackColor = Color.FromArgb(12, 13, 17);
+            graphBox.BackColor = Color.FromArgb(10, 12, 16);
             graphBox.Paint += DrawBenchmarkGraph;
             pnlGraph.Controls.Add(graphBox);
+
+            pnlGraph.Paint += (s, e) => {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnlGraph.Width - 1, pnlGraph.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 6))
+                {
+                    using (Pen pen = new Pen(cBorder, 1))
+                        g.DrawPath(pen, path);
+                }
+            };
 
             left.Controls.Add(pnlGraph, 0, 1);
 
@@ -707,7 +956,7 @@ namespace RadeonPerformanceCenter
             layout.Controls.Add(right, 1, 0);
 
             int y = 12;
-            Label lblTitle = new Label { Text = "3D GPU BENCHMARK", Font = new Font("Segoe UI", 14f, FontStyle.Bold), ForeColor = cRadeonRed, Location = new Point(14, y), AutoSize = true };
+            Label lblTitle = new Label { Text = "3D GPU BENCHMARK", Font = new Font("Segoe UI", 13.5f, FontStyle.Bold), ForeColor = cRadeonRed, Location = new Point(14, y), AutoSize = true };
             right.Controls.Add(lblTitle);
             y += 36;
 
@@ -734,7 +983,7 @@ namespace RadeonPerformanceCenter
             Panel pRun = CreateCard("30-SECOND BENCHMARK RUN", 155, y);
             right.Controls.Add(pRun);
             lblBenchTimer = new Label { Text = "Ready to test (30.0s)", Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), ForeColor = cYellow, Location = new Point(14, 28), AutoSize = true };
-            lblBenchVerdict = new Label { Text = "Verdict: Run test to evaluate sustained thermal boost.", Font = new Font("Segoe UI", 9f), ForeColor = cTextMuted, Location = new Point(14, 54), Size = new Size(290, 36) };
+            lblBenchVerdict = new Label { Text = "Verdict: Run test to evaluate sustained thermal boost.", Font = new Font("Segoe UI", 8.8f), ForeColor = cTextMuted, Location = new Point(14, 54), Size = new Size(290, 36) };
 
             btnStartBench = CreateModernButton("🚀  START 30s BENCHMARK", cRadeonRed, Color.White, 290, 38);
             btnStartBench.Location = new Point(14, 98);
@@ -743,31 +992,31 @@ namespace RadeonPerformanceCenter
             y += 170;
 
             // Controls
-            btnBenchStress = CreateModernButton("Stress Mode: Normal", Color.FromArgb(32, 34, 46), cTextMain, 290, 36);
+            btnBenchStress = CreateModernButton("Stress Mode: Normal", Color.FromArgb(32, 38, 54), cTextMain, 290, 36);
             btnBenchStress.Location = new Point(14, y);
             btnBenchStress.Click += (s, e) => ToggleBenchStress();
             right.Controls.Add(btnBenchStress);
             y += 44;
 
-            btnToggleSsr = CreateModernButton("✨ SSR Reflections: ON", Color.FromArgb(20, 140, 80), Color.White, 290, 36);
+            btnToggleSsr = CreateModernButton("✨ SSR Reflections: ON", Color.FromArgb(16, 185, 129), Color.White, 290, 36);
             btnToggleSsr.Location = new Point(14, y);
             btnToggleSsr.Click += (s, e) => ToggleBenchmarkSsr();
             right.Controls.Add(btnToggleSsr);
             y += 44;
 
-            btnSsrSurface = CreateModernButton("💧 SSR Surface: Wet Mirror", Color.FromArgb(30, 80, 130), Color.White, 290, 36);
+            btnSsrSurface = CreateModernButton("💧 SSR Surface: Wet Mirror", Color.FromArgb(24, 88, 160), Color.White, 290, 36);
             btnSsrSurface.Location = new Point(14, y);
             btnSsrSurface.Click += (s, e) => ToggleSsrSurface();
             right.Controls.Add(btnSsrSurface);
             y += 44;
 
-            Button btnExport = CreateModernButton("💾  Export Benchmark Report", Color.FromArgb(32, 34, 46), cTextMain, 290, 36);
+            Button btnExport = CreateModernButton("💾  Export Benchmark Report", Color.FromArgb(32, 38, 54), cTextMain, 290, 36);
             btnExport.Location = new Point(14, y);
             btnExport.Click += (s, e) => ExportBenchmarkReport();
             right.Controls.Add(btnExport);
             y += 44;
 
-            Button btnBenchHud = CreateModernButton("🔥  Toggle In-Game Mini-HUD", Color.FromArgb(170, 40, 40), Color.White, 290, 36);
+            Button btnBenchHud = CreateModernButton("🔥  Toggle In-Game Mini-HUD", Color.FromArgb(180, 25, 35), Color.White, 290, 36);
             btnBenchHud.Location = new Point(14, y);
             btnBenchHud.Click += (s, e) => ToggleMiniHud();
             right.Controls.Add(btnBenchHud);
@@ -783,12 +1032,24 @@ namespace RadeonPerformanceCenter
             p.BackColor = cCardInner;
             p.Padding = new Padding(12);
 
-            Label lbl = new Label { Text = title, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = cTextMuted, Location = new Point(12, 8), AutoSize = true };
+            Label lbl = new Label { 
+                Text = title, 
+                Font = new Font("Segoe UI", 7.8f, FontStyle.Bold), 
+                ForeColor = Color.FromArgb(125, 140, 165), 
+                Location = new Point(14, 8), 
+                AutoSize = true 
+            };
             p.Controls.Add(lbl);
 
             p.Paint += (s, e) => {
-                using (Pen pen = new Pen(Color.FromArgb(40, 255, 255, 255), 1))
-                    e.Graphics.DrawRectangle(pen, 0, 0, p.Width - 1, p.Height - 1);
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, p.Width - 1, p.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 8))
+                {
+                    using (Pen pen = new Pen(cBorder, 1))
+                        g.DrawPath(pen, path);
+                }
             };
             return p;
         }
@@ -800,7 +1061,7 @@ namespace RadeonPerformanceCenter
             Panel root = new Panel();
             root.Dock = DockStyle.Fill;
             root.AutoScroll = true;
-            root.Padding = new Padding(24);
+            root.Padding = new Padding(20);
 
             FlowLayoutPanel flow = new FlowLayoutPanel();
             flow.Dock = DockStyle.Fill;
@@ -809,43 +1070,43 @@ namespace RadeonPerformanceCenter
             flow.AutoScroll = true;
             root.Controls.Add(flow);
 
-            // Title
-            Label lblTitle = new Label { Text = "UNIVERSAL AMD FSR & DETAIL ENHANCER", Font = new Font("Segoe UI", 16f, FontStyle.Bold), ForeColor = cRadeonRed, AutoSize = true };
-            Label lblSubtitle = new Label { Text = "Injects AMD FidelityFX FSR (EASU + RCAS) into ANY windowed game to boost FPS by 40% to 80%", Font = new Font("Segoe UI", 10f), ForeColor = cTextMuted, AutoSize = true, Margin = new Padding(0, 4, 0, 16) };
+            // Title Header
+            Label lblTitle = new Label { Text = "UNIVERSAL AMD FSR & DETAIL ENHANCER", Font = new Font("Segoe UI", 15f, FontStyle.Bold), ForeColor = cRadeonRed, AutoSize = true };
+            Label lblSubtitle = new Label { Text = "Injects AMD FidelityFX FSR (EASU + RCAS) into ANY windowed game to boost FPS by 40% to 80%", Font = new Font("Segoe UI", 9.5f), ForeColor = cTextMuted, AutoSize = true, Margin = new Padding(0, 4, 0, 14) };
             flow.Controls.Add(lblTitle);
             flow.Controls.Add(lblSubtitle);
 
             // 1. Control & Action Panel
             Panel pnlStatus = new Panel();
-            pnlStatus.Size = new Size(820, 214);
+            pnlStatus.Size = new Size(1060, 214);
             pnlStatus.BackColor = cCardBg;
             pnlStatus.Padding = new Padding(16);
             pnlStatus.Margin = new Padding(0, 0, 0, 14);
 
-            Label lblHead = new Label { Text = "BACKGROUND FSR ENGINE STATUS", Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = cTextMuted, Location = new Point(16, 12), AutoSize = true };
+            Label lblHead = new Label { Text = "BACKGROUND FSR ENGINE STATUS", Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Color.FromArgb(120, 135, 160), Location = new Point(16, 12), AutoSize = true };
             lblFsrProcessStatus = new Label { Text = "Checking...", Font = new Font("Segoe UI", 11.5f, FontStyle.Bold), ForeColor = cYellow, Location = new Point(16, 34), AutoSize = true };
 
-            btnStartFsr = CreateModernButton("▶  LAUNCH ENGINE", Color.FromArgb(20, 140, 80), Color.White, 170, 36);
+            btnStartFsr = CreateModernButton("▶  LAUNCH ENGINE", Color.FromArgb(16, 185, 129), Color.White, 170, 36);
             btnStartFsr.Location = new Point(16, 74);
             btnStartFsr.Click += (s, e) => StartFsrEngine();
 
-            btnStopFsr = CreateModernButton("⏹  STOP ENGINE", Color.FromArgb(70, 75, 90), cTextMain, 140, 36);
+            btnStopFsr = CreateModernButton("⏹  STOP ENGINE", Color.FromArgb(45, 52, 70), cTextMain, 140, 36);
             btnStopFsr.Location = new Point(196, 74);
             btnStopFsr.Click += (s, e) => StopFsrEngine();
 
-            btnFsrAutoUpscale = CreateModernButton("⚡  AUTO-UPSCALE IN 5s", Color.FromArgb(170, 40, 40), Color.White, 210, 36);
+            btnFsrAutoUpscale = CreateModernButton("⚡  AUTO-UPSCALE IN 5s", Color.FromArgb(180, 25, 35), Color.White, 210, 36);
             btnFsrAutoUpscale.Location = new Point(346, 74);
             btnFsrAutoUpscale.Click += (s, e) => StartFsrAutoUpscaleCountdown();
 
             // Hotkey selector
-            Label lblHk = new Label { Text = "ACTIVE HOTKEY:", Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = cTextMuted, Location = new Point(576, 12), AutoSize = true };
+            Label lblHk = new Label { Text = "ACTIVE HOTKEY:", Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Color.FromArgb(120, 135, 160), Location = new Point(760, 12), AutoSize = true };
             cmbFsrHotkey = new ComboBox();
             cmbFsrHotkey.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbFsrHotkey.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            cmbFsrHotkey.BackColor = Color.FromArgb(30, 32, 42);
+            cmbFsrHotkey.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            cmbFsrHotkey.BackColor = Color.FromArgb(25, 30, 42);
             cmbFsrHotkey.ForeColor = Color.White;
-            cmbFsrHotkey.Location = new Point(576, 34);
-            cmbFsrHotkey.Size = new Size(224, 28);
+            cmbFsrHotkey.Location = new Point(760, 34);
+            cmbFsrHotkey.Size = new Size(280, 28);
             cmbFsrHotkey.Items.Add("ALT + F11 (Default)");
             cmbFsrHotkey.Items.Add("ALT + SHIFT + A (Physical Keys)");
             cmbFsrHotkey.Items.Add("F11 (Single Key)");
@@ -879,11 +1140,11 @@ namespace RadeonPerformanceCenter
 
             cmbSsrPreset = new ComboBox();
             cmbSsrPreset.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbSsrPreset.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            cmbSsrPreset.BackColor = Color.FromArgb(30, 32, 42);
+            cmbSsrPreset.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            cmbSsrPreset.BackColor = Color.FromArgb(25, 30, 42);
             cmbSsrPreset.ForeColor = Color.White;
             cmbSsrPreset.Location = new Point(262, 126);
-            cmbSsrPreset.Size = new Size(270, 28);
+            cmbSsrPreset.Size = new Size(295, 28);
             cmbSsrPreset.Items.Add("SSR: Off (Standard FSR Only)");
             cmbSsrPreset.Items.Add("SSR: Subtle Realism (Balanced)");
             cmbSsrPreset.Items.Add("SSR: Vivid Wet-Road (Recommended)");
@@ -891,40 +1152,46 @@ namespace RadeonPerformanceCenter
             cmbSsrPreset.SelectedIndex = (GetCurrentMagpieScalingMode() == 7) ? 2 : 0;
             cmbSsrPreset.SelectedIndexChanged += (s, e) => ApplySsrShaderPreset(cmbSsrPreset.SelectedIndex);
 
-            btnOptimizeGameSsr = CreateModernButton("🤖 AUTO-DETECT & TUNE SSR", Color.FromArgb(20, 120, 140), Color.White, 258, 36);
-            btnOptimizeGameSsr.Location = new Point(542, 122);
+            btnOptimizeGameSsr = CreateModernButton("🤖 AUTO-DETECT & TUNE SSR", Color.FromArgb(20, 120, 140), Color.White, 280, 36);
+            btnOptimizeGameSsr.Location = new Point(570, 122);
             btnOptimizeGameSsr.Click += (s, e) => OptimizeInstalledGamesSsr();
 
-            Label lblTargetRes = new Label { Text = "GAME SSR MODE:", Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = cTextMuted, Location = new Point(16, 172), AutoSize = true };
+            Label lblTargetRes = new Label { Text = "GAME SSR MODE:", Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), ForeColor = Color.FromArgb(120, 135, 160), Location = new Point(16, 172), AutoSize = true };
             cmbGameSsrTarget = new ComboBox();
             cmbGameSsrTarget.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbGameSsrTarget.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-            cmbGameSsrTarget.BackColor = Color.FromArgb(30, 32, 42);
+            cmbGameSsrTarget.BackColor = Color.FromArgb(25, 30, 42);
             cmbGameSsrTarget.ForeColor = Color.White;
-            cmbGameSsrTarget.Location = new Point(132, 168);
-            cmbGameSsrTarget.Size = new Size(300, 26);
+            cmbGameSsrTarget.Location = new Point(140, 168);
+            cmbGameSsrTarget.Size = new Size(320, 26);
             cmbGameSsrTarget.Items.Add("Auto (Smart Hardware & Thermal Match)");
             cmbGameSsrTarget.Items.Add("1680x1050 (Crisp 16:10 - Best Quality)");
             cmbGameSsrTarget.Items.Add("1440x900 (Balanced 16:10 - 50-60 FPS)");
             cmbGameSsrTarget.Items.Add("1280x800 / 720p (Max FPS - 60+ FPS)");
             cmbGameSsrTarget.SelectedIndex = 0;
 
-            Label lblCinematicInfo = new Label { Text = "Auto inspects CPU Cap, RAM & display ratio (works on GTA V + all games)", Font = new Font("Segoe UI", 8.2f), ForeColor = cTextMuted, Location = new Point(442, 173), AutoSize = true };
+            Label lblCinematicInfo = new Label { Text = "Auto inspects CPU Cap, RAM & display ratio (works on GTA V + all games)", Font = new Font("Segoe UI", 8.2f), ForeColor = cTextMuted, Location = new Point(475, 173), Size = new Size(565, 24) };
 
             pnlStatus.Controls.AddRange(new Control[] { lblHead, lblFsrProcessStatus, btnStartFsr, btnStopFsr, btnFsrAutoUpscale, lblHk, cmbFsrHotkey, btnToggleCinematicSsr, cmbSsrPreset, btnOptimizeGameSsr, lblTargetRes, cmbGameSsrTarget, lblCinematicInfo });
             pnlStatus.Paint += (s, e) => {
-                using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawRectangle(p, 0, 0, pnlStatus.Width - 1, pnlStatus.Height - 1);
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnlStatus.Width - 1, pnlStatus.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 8))
+                {
+                    using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawPath(p, path);
+                }
             };
             flow.Controls.Add(pnlStatus);
 
             // 1b. 16:10 Resolution Switcher & Magpie Smart FPS Cap Panel
             Panel pnlDisplayTune = new Panel();
-            pnlDisplayTune.Size = new Size(820, 122);
+            pnlDisplayTune.Size = new Size(1060, 122);
             pnlDisplayTune.BackColor = cCardBg;
             pnlDisplayTune.Padding = new Padding(16);
             pnlDisplayTune.Margin = new Padding(0, 0, 0, 14);
 
-            Label lblDispTitle = new Label { Text = "GAMING RESOLUTION PRESETS & SMART FPS CAP (THERMAL SOAK GUARD)", Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = cCyan, Location = new Point(16, 12), AutoSize = true };
+            Label lblDispTitle = new Label { Text = "GAMING RESOLUTION PRESETS & SMART FPS CAP (THERMAL SOAK GUARD)", Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), ForeColor = cCyan, Location = new Point(16, 12), AutoSize = true };
             lblCurrentRes = new Label { Text = GetCurrentDisplayResolutionText(), Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = cGreen, Location = new Point(16, 34), AutoSize = true };
 
             Size resMaxFps = PickSupportedResolution(new int[,] { { 1280, 800 }, { 1280, 720 } });
@@ -932,31 +1199,31 @@ namespace RadeonPerformanceCenter
             Size resCrisp = PickSupportedResolution(new int[,] { { 1680, 1050 }, { 1600, 900 } });
             Size resNative = GetMaxSupportedResolution();
 
-            Button btnRes800p = CreateModernButton(string.Format("{0}x{1} (Max FPS)", resMaxFps.Width, resMaxFps.Height), Color.FromArgb(38, 45, 62), Color.White, 132, 34);
+            Button btnRes800p = CreateModernButton(string.Format("{0}x{1} (Max FPS)", resMaxFps.Width, resMaxFps.Height), Color.FromArgb(36, 44, 62), Color.White, 145, 34);
             btnRes800p.Location = new Point(16, 66);
             btnRes800p.Click += (s, e) => SetDisplayResolution16x10(resMaxFps.Width, resMaxFps.Height);
 
-            Button btnRes900p = CreateModernButton(string.Format("{0}x{1} (Balanced)", resBalanced.Width, resBalanced.Height), Color.FromArgb(38, 45, 62), Color.White, 134, 34);
-            btnRes900p.Location = new Point(154, 66);
+            Button btnRes900p = CreateModernButton(string.Format("{0}x{1} (Balanced)", resBalanced.Width, resBalanced.Height), Color.FromArgb(36, 44, 62), Color.White, 150, 34);
+            btnRes900p.Location = new Point(172, 66);
             btnRes900p.Click += (s, e) => SetDisplayResolution16x10(resBalanced.Width, resBalanced.Height);
 
-            Button btnRes1050p = CreateModernButton(string.Format("{0}x{1} (Crisp)", resCrisp.Width, resCrisp.Height), Color.FromArgb(38, 45, 62), Color.White, 128, 34);
-            btnRes1050p.Location = new Point(294, 66);
+            Button btnRes1050p = CreateModernButton(string.Format("{0}x{1} (Crisp)", resCrisp.Width, resCrisp.Height), Color.FromArgb(36, 44, 62), Color.White, 145, 34);
+            btnRes1050p.Location = new Point(332, 66);
             btnRes1050p.Click += (s, e) => SetDisplayResolution16x10(resCrisp.Width, resCrisp.Height);
 
-            Button btnResNative = CreateModernButton(string.Format("{0}x{1} (Native)", resNative.Width, resNative.Height), Color.FromArgb(60, 65, 82), cTextMain, 132, 34);
-            btnResNative.Location = new Point(428, 66);
+            Button btnResNative = CreateModernButton(string.Format("{0}x{1} (Native)", resNative.Width, resNative.Height), Color.FromArgb(50, 56, 74), cTextMain, 145, 34);
+            btnResNative.Location = new Point(488, 66);
             btnResNative.Click += (s, e) => SetDisplayResolution16x10(resNative.Width, resNative.Height);
 
-            Label lblFpsCap = new Label { Text = "MAGPIE SMART FPS CAP:", Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = cTextMuted, Location = new Point(568, 36), AutoSize = true };
+            Label lblFpsCap = new Label { Text = "MAGPIE SMART FPS CAP:", Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = Color.FromArgb(120, 135, 160), Location = new Point(670, 36), AutoSize = true };
             cmbFsrFpsCap = new ComboBox();
             cmbFsrFpsCap.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbFsrFpsCap.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-            cmbFsrFpsCap.BackColor = Color.FromArgb(30, 32, 42);
+            cmbFsrFpsCap.BackColor = Color.FromArgb(25, 30, 42);
             cmbFsrFpsCap.ForeColor = Color.White;
-            cmbFsrFpsCap.Location = new Point(568, 68);
-            cmbFsrFpsCap.Size = new Size(240, 28);
-            cmbFsrFpsCap.DropDownWidth = 340;
+            cmbFsrFpsCap.Location = new Point(670, 68);
+            cmbFsrFpsCap.Size = new Size(370, 28);
+            cmbFsrFpsCap.DropDownWidth = 370;
             cmbFsrFpsCap.Items.Add("Uncapped (Max FPS)");
             cmbFsrFpsCap.Items.Add("60 FPS Cap (Smooth & Cool)");
             cmbFsrFpsCap.Items.Add("45 FPS Cap (Balanced)");
@@ -979,28 +1246,40 @@ namespace RadeonPerformanceCenter
 
             pnlDisplayTune.Controls.AddRange(new Control[] { lblDispTitle, lblCurrentRes, btnRes800p, btnRes900p, btnRes1050p, btnResNative, lblFpsCap, cmbFsrFpsCap });
             pnlDisplayTune.Paint += (s, e) => {
-                using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawRectangle(p, 0, 0, pnlDisplayTune.Width - 1, pnlDisplayTune.Height - 1);
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnlDisplayTune.Width - 1, pnlDisplayTune.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 8))
+                {
+                    using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawPath(p, path);
+                }
             };
             flow.Controls.Add(pnlDisplayTune);
 
             // 1c. Live Anti-Stutter / Frame-Pacing Guard Panel
             Panel pnlFramePacingGuard = new Panel();
-            pnlFramePacingGuard.Size = new Size(820, 96);
+            pnlFramePacingGuard.Size = new Size(1060, 96);
             pnlFramePacingGuard.BackColor = cCardBg;
             pnlFramePacingGuard.Padding = new Padding(16);
             pnlFramePacingGuard.Margin = new Padding(0, 0, 0, 14);
 
-            Label lblGuardTitle = new Label { Text = "LIVE ANTI-STUTTER / FRAME-PACING GUARD (ZERO FRAME-SKIP MODE)", Font = new Font("Segoe UI", 9f, FontStyle.Bold), ForeColor = cCyan, Location = new Point(16, 10), AutoSize = true };
-            btnFramePacingGuardTab3 = CreateModernButton("🔒  LOCK 30 FPS + STUTTER GUARD: OFF", Color.FromArgb(45, 50, 68), cTextMain, 316, 40);
+            Label lblGuardTitle = new Label { Text = "LIVE ANTI-STUTTER / FRAME-PACING GUARD (ZERO FRAME-SKIP MODE)", Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), ForeColor = cCyan, Location = new Point(16, 10), AutoSize = true };
+            btnFramePacingGuardTab3 = CreateModernButton("🔒  LOCK 30 FPS + STUTTER GUARD: OFF", Color.FromArgb(36, 42, 58), cTextMain, 330, 42);
             btnFramePacingGuardTab3.Location = new Point(16, 36);
             btnFramePacingGuardTab3.Click += (s, e) => ToggleFramePacingGuard();
 
-            Label lblGuardDesc = new Label { Text = "Locks 0.5ms timer, Magpie 30/40 FPS cap & High game priority watch (max High, skips Session 0 & anti-cheat).", Font = new Font("Segoe UI", 8.2f), ForeColor = cTextMuted, Location = new Point(344, 30), Size = new Size(462, 30) };
-            lblFramePacingStatus = new Label { Text = "Status: OFF | Timer: 15.6ms | Cap: Detecting... | Boosted Games: 0", Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = cTextMuted, Location = new Point(344, 62), AutoSize = true };
+            Label lblGuardDesc = new Label { Text = "Locks 0.5ms timer, Magpie 30/40 FPS cap & High game priority watch (max High, skips Session 0 & anti-cheat).", Font = new Font("Segoe UI", 8.2f), ForeColor = cTextMuted, Location = new Point(360, 30), Size = new Size(680, 28) };
+            lblFramePacingStatus = new Label { Text = "Status: OFF | Timer: 15.6ms | Cap: Detecting... | Boosted Games: 0", Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), ForeColor = cTextMuted, Location = new Point(360, 60), AutoSize = true };
 
             pnlFramePacingGuard.Controls.AddRange(new Control[] { lblGuardTitle, btnFramePacingGuardTab3, lblGuardDesc, lblFramePacingStatus });
             pnlFramePacingGuard.Paint += (s, e) => {
-                using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawRectangle(p, 0, 0, pnlFramePacingGuard.Width - 1, pnlFramePacingGuard.Height - 1);
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnlFramePacingGuard.Width - 1, pnlFramePacingGuard.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 8))
+                {
+                    using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawPath(p, path);
+                }
             };
             flow.Controls.Add(pnlFramePacingGuard);
 
@@ -1010,32 +1289,38 @@ namespace RadeonPerformanceCenter
 
             // 2. MacBook Pro Touch Bar Important Notice Panel
             Panel pnlMacBook = new Panel();
-            pnlMacBook.Size = new Size(820, 110);
-            pnlMacBook.BackColor = Color.FromArgb(40, 32, 18);
+            pnlMacBook.Size = new Size(1060, 110);
+            pnlMacBook.BackColor = Color.FromArgb(36, 28, 16);
             pnlMacBook.Padding = new Padding(16);
             pnlMacBook.Margin = new Padding(0, 0, 0, 14);
 
-            Label lblMacTitle = new Label { Text = "🍎  IMPORTANT FOR 15\" MACBOOK PRO (TOUCH BAR USERS):", Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), ForeColor = Color.FromArgb(255, 195, 80), Location = new Point(14, 12), AutoSize = true };
+            Label lblMacTitle = new Label { Text = "🍎  IMPORTANT FOR 15\" MACBOOK PRO (TOUCH BAR USERS):", Font = new Font("Segoe UI", 10f, FontStyle.Bold), ForeColor = Color.FromArgb(255, 195, 80), Location = new Point(14, 12), AutoSize = true };
             string macText =
                 "• Why Alt + F11 didn't trigger: MacBook Pro 2018 has a Touch Bar instead of physical F11 keys!\n" +
                 "  To press F11, you must hold [ fn ] (bottom-left of keyboard) to make F1-F12 appear on the Touch Bar.\n" +
                 "• Easiest Fix: Switch the hotkey above to 'WIN + SHIFT + A' (uses 100% physical keys, no Touch Bar needed!)\n" +
                 "• Or Click: '⚡ AUTO-UPSCALE IN 5s' above, then simply click into your game!";
-            Label lblMacInfo = new Label { Text = macText, Font = new Font("Segoe UI", 9.2f), ForeColor = Color.FromArgb(240, 220, 180), Location = new Point(14, 36), Size = new Size(790, 64) };
+            Label lblMacInfo = new Label { Text = macText, Font = new Font("Segoe UI", 9.2f), ForeColor = Color.FromArgb(240, 220, 180), Location = new Point(14, 36), Size = new Size(1020, 64) };
 
             pnlMacBook.Controls.AddRange(new Control[] { lblMacTitle, lblMacInfo });
             pnlMacBook.Paint += (s, e) => {
-                using (Pen p = new Pen(Color.FromArgb(160, 120, 40), 1)) e.Graphics.DrawRectangle(p, 0, 0, pnlMacBook.Width - 1, pnlMacBook.Height - 1);
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnlMacBook.Width - 1, pnlMacBook.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 8))
+                {
+                    using (Pen p = new Pen(Color.FromArgb(160, 120, 40), 1)) e.Graphics.DrawPath(p, path);
+                }
             };
             flow.Controls.Add(pnlMacBook);
 
             // 3. Step-by-Step Instructions Box
             Panel pnlInstructions = new Panel();
-            pnlInstructions.Size = new Size(820, 280);
+            pnlInstructions.Size = new Size(1060, 270);
             pnlInstructions.BackColor = cCardBg;
             pnlInstructions.Padding = new Padding(18);
 
-            Label lblInstTitle = new Label { Text = "HOW TO USE WITH ANY GAME (3 EASY STEPS)", Font = new Font("Segoe UI", 12f, FontStyle.Bold), ForeColor = cCyan, Location = new Point(16, 12), AutoSize = true };
+            Label lblInstTitle = new Label { Text = "HOW TO USE WITH ANY GAME (3 EASY STEPS)", Font = new Font("Segoe UI", 11.5f, FontStyle.Bold), ForeColor = cCyan, Location = new Point(16, 12), AutoSize = true };
 
             string guideText =
                 "Step 1: Make sure the FSR Engine is launched (click 'LAUNCH ENGINE' above — icon appears in taskbar tray).\n\n" +
@@ -1047,10 +1332,16 @@ namespace RadeonPerformanceCenter
                 "       👉 Option A: Press your active hotkey (e.g. Alt + fn + F11, or Win + Shift + A)\n" +
                 "       👉 Option B: Click '⚡ AUTO-UPSCALE IN 5s' above and switch to your game window!";
 
-            Label lblGuide = new Label { Text = guideText, Font = new Font("Consolas", 9.5f), ForeColor = cTextMain, Location = new Point(16, 42), Size = new Size(785, 220) };
+            Label lblGuide = new Label { Text = guideText, Font = new Font("Consolas", 9.5f), ForeColor = cTextMain, Location = new Point(16, 42), Size = new Size(1020, 210) };
             pnlInstructions.Controls.AddRange(new Control[] { lblInstTitle, lblGuide });
             pnlInstructions.Paint += (s, e) => {
-                using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawRectangle(p, 0, 0, pnlInstructions.Width - 1, pnlInstructions.Height - 1);
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnlInstructions.Width - 1, pnlInstructions.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 8))
+                {
+                    using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawPath(p, path);
+                }
             };
             flow.Controls.Add(pnlInstructions);
 
@@ -1817,7 +2108,7 @@ namespace RadeonPerformanceCenter
         private Panel BuildNativeFsrInjectorPanel()
         {
             Panel pnl = new Panel();
-            pnl.Size = new Size(820, 248);
+            pnl.Size = new Size(1060, 252);
             pnl.BackColor = cCardBg;
             pnl.Padding = new Padding(16);
             pnl.Margin = new Padding(0, 0, 0, 14);
@@ -1847,15 +2138,15 @@ namespace RadeonPerformanceCenter
 
             txtNativeGameDir = new TextBox { 
                 Location = new Point(16, 76), 
-                Size = new Size(420, 25), 
+                Size = new Size(560, 25), 
                 BackColor = Color.FromArgb(25, 30, 42), 
                 ForeColor = Color.White, 
                 Font = new Font("Segoe UI", 9f) 
             };
             txtNativeGameDir.TextChanged += (s, e) => UpdateNativeFsrStatus(txtNativeGameDir.Text.Trim());
 
-            btnBrowseNativeGame = CreateModernButton("📁 Browse...", Color.FromArgb(45, 50, 68), cTextMain, 100, 28);
-            btnBrowseNativeGame.Location = new Point(444, 75);
+            btnBrowseNativeGame = CreateModernButton("📁 Browse...", Color.FromArgb(45, 50, 68), cTextMain, 110, 28);
+            btnBrowseNativeGame.Location = new Point(586, 75);
             btnBrowseNativeGame.Font = new Font("Segoe UI", 8.5f);
             btnBrowseNativeGame.Click += (s, e) => {
                 using (FolderBrowserDialog fbd = new FolderBrowserDialog())
@@ -1869,8 +2160,8 @@ namespace RadeonPerformanceCenter
             };
 
             cmbNativeDetectedGames = new ComboBox { 
-                Location = new Point(552, 76), 
-                Size = new Size(252, 26), 
+                Location = new Point(708, 76), 
+                Size = new Size(335, 26), 
                 DropDownStyle = ComboBoxStyle.DropDownList, 
                 BackColor = Color.FromArgb(25, 30, 42), 
                 ForeColor = Color.White, 
@@ -1883,27 +2174,27 @@ namespace RadeonPerformanceCenter
                 }
             };
 
-            btnInjectNativeFsr = CreateModernButton("⚡ INJECT NATIVE FSR 2/3", Color.FromArgb(180, 25, 35), Color.White, 215, 38);
-            btnInjectNativeFsr.Location = new Point(16, 114);
+            btnInjectNativeFsr = CreateModernButton("⚡ INJECT NATIVE FSR 2/3", Color.FromArgb(180, 25, 35), Color.White, 240, 38);
+            btnInjectNativeFsr.Location = new Point(16, 116);
             btnInjectNativeFsr.Click += (s, e) => ExecuteInjectNativeFsr();
 
-            btnRestoreNativeFsr = CreateModernButton("🔄 RESTORE / REMOVE", Color.FromArgb(45, 50, 68), cTextMain, 180, 38);
-            btnRestoreNativeFsr.Location = new Point(239, 114);
+            btnRestoreNativeFsr = CreateModernButton("🔄 RESTORE / REMOVE", Color.FromArgb(45, 50, 68), cTextMain, 200, 38);
+            btnRestoreNativeFsr.Location = new Point(268, 116);
             btnRestoreNativeFsr.Click += (s, e) => ExecuteRestoreNativeFsr();
 
-            btnAutoDetectNativeGames = CreateModernButton("🔍 RESCAN GAMES", Color.FromArgb(35, 40, 55), cTextMain, 150, 38);
-            btnAutoDetectNativeGames.Location = new Point(427, 114);
+            btnAutoDetectNativeGames = CreateModernButton("🔍 RESCAN GAMES", Color.FromArgb(35, 40, 55), cTextMain, 170, 38);
+            btnAutoDetectNativeGames.Location = new Point(480, 116);
             btnAutoDetectNativeGames.Click += (s, e) => RefreshDetectedGamesList();
 
-            btnNativeFsrHelp = CreateModernButton("ℹ️ COMPATIBILITY GUIDE", Color.FromArgb(30, 75, 110), Color.White, 219, 38);
-            btnNativeFsrHelp.Location = new Point(585, 114);
+            btnNativeFsrHelp = CreateModernButton("ℹ️ COMPATIBILITY GUIDE", Color.FromArgb(30, 75, 110), Color.White, 230, 38);
+            btnNativeFsrHelp.Location = new Point(662, 116);
             btnNativeFsrHelp.Click += (s, e) => ShowNativeFsrCompatibilityGuide();
 
             lblNativeInjectorStatus = new Label { 
                 Text = "Status: Select a game directory to check injection state.", 
                 Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), 
                 ForeColor = cYellow, 
-                Location = new Point(16, 162), 
+                Location = new Point(16, 166), 
                 AutoSize = true 
             };
 
@@ -1912,8 +2203,8 @@ namespace RadeonPerformanceCenter
                 Text = noteText, 
                 Font = new Font("Segoe UI", 8f), 
                 ForeColor = cTextMuted, 
-                Location = new Point(16, 188), 
-                Size = new Size(788, 44) 
+                Location = new Point(16, 192), 
+                Size = new Size(1020, 44) 
             };
 
             pnl.Controls.AddRange(new Control[] {
@@ -1923,7 +2214,13 @@ namespace RadeonPerformanceCenter
             });
 
             pnl.Paint += (s, e) => {
-                using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawRectangle(p, 0, 0, pnl.Width - 1, pnl.Height - 1);
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnl.Width - 1, pnl.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 8))
+                {
+                    using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawPath(p, path);
+                }
             };
 
             RefreshDetectedGamesList();
@@ -2261,7 +2558,7 @@ namespace RadeonPerformanceCenter
             Panel root = new Panel();
             root.Dock = DockStyle.Fill;
             root.AutoScroll = true;
-            root.Padding = new Padding(24);
+            root.Padding = new Padding(20);
 
             FlowLayoutPanel flow = new FlowLayoutPanel();
             flow.Dock = DockStyle.Fill;
@@ -2270,8 +2567,8 @@ namespace RadeonPerformanceCenter
             flow.AutoScroll = true;
             root.Controls.Add(flow);
 
-            Label lblTitle = new Label { Text = "RECOMMENDED DRIVER & TUNING GUIDE", Font = new Font("Segoe UI", 16f, FontStyle.Bold), ForeColor = cRadeonRed, AutoSize = true };
-            Label lblSubtitle = new Label { Text = "Maximize the performance and lifespan of your 15\" MacBook Pro (2018) Boot Camp setup", Font = new Font("Segoe UI", 10f), ForeColor = cTextMuted, AutoSize = true, Margin = new Padding(0, 4, 0, 16) };
+            Label lblTitle = new Label { Text = "RECOMMENDED DRIVER & TUNING GUIDE", Font = new Font("Segoe UI", 15f, FontStyle.Bold), ForeColor = cRadeonRed, AutoSize = true };
+            Label lblSubtitle = new Label { Text = "Maximize the performance and lifespan of your 15\" MacBook Pro (2018) Boot Camp setup", Font = new Font("Segoe UI", 9.5f), ForeColor = cTextMuted, AutoSize = true, Margin = new Padding(0, 4, 0, 14) };
             flow.Controls.Add(lblTitle);
             flow.Controls.Add(lblSubtitle);
 
@@ -2308,33 +2605,51 @@ namespace RadeonPerformanceCenter
                 "• Together with the built-in 'FSR + SSR Cinematic Depth' mode, you get 90% of Ray Tracing's\n" +
                 "  visual beauty, glossy mirrors, and dynamic lighting depth at a silky-smooth 50–60 FPS!";
 
+            Panel pnlGuideCard = new Panel();
+            pnlGuideCard.Size = new Size(1060, 680);
+            pnlGuideCard.BackColor = cCardBg;
+            pnlGuideCard.Padding = new Padding(12);
+
             TextBox txtGuide = new TextBox();
+            txtGuide.Dock = DockStyle.Fill;
             txtGuide.Multiline = true;
             txtGuide.ReadOnly = true;
             txtGuide.BackColor = cCardBg;
             txtGuide.ForeColor = cTextMain;
             txtGuide.Font = new Font("Consolas", 10f);
-            txtGuide.BorderStyle = BorderStyle.FixedSingle;
-            txtGuide.Size = new Size(820, 560);
+            txtGuide.BorderStyle = BorderStyle.None;
             txtGuide.Text = guideContent;
-            flow.Controls.Add(txtGuide);
+            pnlGuideCard.Controls.Add(txtGuide);
+
+            pnlGuideCard.Paint += (s, e) => {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnlGuideCard.Width - 1, pnlGuideCard.Height - 1);
+                using (GraphicsPath path = GetRoundedPath(r, 8))
+                {
+                    using (Pen p = new Pen(cBorder, 1)) e.Graphics.DrawPath(p, path);
+                }
+            };
+
+            flow.Controls.Add(pnlGuideCard);
 
             return root;
         }
         #endregion
 
         #region Helper Button Creator
-        private Button CreateModernButton(string text, Color backColor, Color foreColor, int width, int height)
+        private ModernButton CreateModernButton(string text, Color backColor, Color foreColor, int width, int height)
         {
-            Button btn = new Button();
+            ModernButton btn = new ModernButton();
             btn.Text = text;
-            btn.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            btn.BackColor = backColor;
+            btn.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            btn.NormalBg = backColor;
+            btn.HoverBg = LightenColor(backColor, 0.16f);
+            btn.NormalBorder = DarkenColor(backColor, 0.20f);
+            btn.HoverBorder = Color.FromArgb(140, 185, 255);
             btn.ForeColor = foreColor;
-            btn.FlatStyle = FlatStyle.Flat;
-            btn.FlatAppearance.BorderSize = 0;
             btn.Size = new Size(width, height);
-            btn.Cursor = Cursors.Hand;
+            btn.CornerRadius = 6;
             return btn;
         }
         #endregion
@@ -2400,6 +2715,19 @@ namespace RadeonPerformanceCenter
                     lblRamUsage.Text = string.Format("{0:0.0} / {1:0.0} GB ({2}%)", usedGb, totalGb, ramPct);
                     prgRam.Value = Math.Min(100, Math.Max(0, ramPct));
                     CurrentRamText = string.Format("{0:0.0} / {1:0.0} GB", usedGb, totalGb);
+
+                    if (lblHeaderCapBadge != null)
+                    {
+                        lblHeaderCapBadge.Text = IsCpuCapActive ? "🛡️ 99% CAP: ON" : "⚠️ CPU: UNCAPPED";
+                        lblHeaderCapBadge.ForeColor = IsCpuCapActive ? cGreen : cYellow;
+                        lblHeaderCapBadge.BackColor = IsCpuCapActive ? Color.FromArgb(16, 32, 26) : Color.FromArgb(38, 28, 16);
+                    }
+                    if (lblHeaderClockBadge != null)
+                    {
+                        lblHeaderClockBadge.Text = IsCpuCapActive ? "⚡ 1004 MHz" : "⚠️ ~400 MHz";
+                        lblHeaderClockBadge.ForeColor = IsCpuCapActive ? cCyan : cRadeonRed;
+                        lblHeaderClockBadge.BackColor = IsCpuCapActive ? Color.FromArgb(16, 26, 38) : Color.FromArgb(38, 18, 22);
+                    }
                 }
             }
             catch { }
@@ -3704,20 +4032,25 @@ namespace RadeonPerformanceCenter
 
             float maxMs = 50.0f;
             float y60 = h - (16.6f / maxMs * h);
+            float y40 = h - (25.0f / maxMs * h);
             float y30 = h - (33.3f / maxMs * h);
 
-            using (Pen gridPen = new Pen(Color.FromArgb(40, 255, 255, 255), 1))
+            using (Pen gridPen = new Pen(Color.FromArgb(35, 45, 65), 1))
             {
                 gridPen.DashStyle = DashStyle.Dash;
                 g.DrawLine(gridPen, 0, y60, w, y60);
+                g.DrawLine(gridPen, 0, y40, w, y40);
                 g.DrawLine(gridPen, 0, y30, w, y30);
             }
 
-            using (Font f = new Font("Segoe UI", 7.5f))
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 255, 255, 255)))
+            using (Font f = new Font("Segoe UI", 7.2f, FontStyle.Bold))
+            using (SolidBrush bGreen = new SolidBrush(Color.FromArgb(140, 16, 185, 129)))
+            using (SolidBrush bCyan = new SolidBrush(Color.FromArgb(140, 0, 210, 237)))
+            using (SolidBrush bAmber = new SolidBrush(Color.FromArgb(140, 245, 158, 11)))
             {
-                g.DrawString("16.6ms (60 FPS)", f, b, 4, y60 - 14);
-                g.DrawString("33.3ms (30 FPS)", f, b, 4, y30 - 14);
+                g.DrawString("16.6ms (60 FPS)", f, bGreen, 6, y60 - 13);
+                g.DrawString("25.0ms (40 FPS)", f, bCyan, 6, y40 - 13);
+                g.DrawString("33.3ms (30 FPS)", f, bAmber, 6, y30 - 13);
             }
 
             float[] points = graphHistory.ToArray();
@@ -4103,6 +4436,137 @@ namespace RadeonPerformanceCenter
         #endregion
     }
 
+    public class ModernButton : Button
+    {
+        private Color normalBg = Color.FromArgb(38, 44, 62);
+        private Color hoverBg = Color.FromArgb(50, 58, 80);
+        private Color normalBorder = Color.FromArgb(55, 65, 88);
+        private Color hoverBorder = Color.FromArgb(120, 160, 240);
+        private int cornerRadius = 6;
+        private bool isHovered = false;
+        private bool isPressed = false;
+
+        public int CornerRadius { get { return cornerRadius; } set { cornerRadius = value; Invalidate(); } }
+        public Color NormalBg { get { return normalBg; } set { normalBg = value; Invalidate(); } }
+        public Color HoverBg { get { return hoverBg; } set { hoverBg = value; Invalidate(); } }
+        public Color NormalBorder { get { return normalBorder; } set { normalBorder = value; Invalidate(); } }
+        public Color HoverBorder { get { return hoverBorder; } set { hoverBorder = value; Invalidate(); } }
+
+        public override Color BackColor
+        {
+            get { return normalBg; }
+            set
+            {
+                normalBg = value;
+                hoverBg = UnifiedMainForm.LightenColor(value, 0.16f);
+                normalBorder = UnifiedMainForm.DarkenColor(value, 0.20f);
+                base.BackColor = value;
+                Invalidate();
+            }
+        }
+
+        public ModernButton()
+        {
+            this.FlatStyle = FlatStyle.Flat;
+            this.FlatAppearance.BorderSize = 0;
+            this.Cursor = Cursors.Hand;
+            this.DoubleBuffered = true;
+            this.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+        }
+
+        public ModernButton(Color bg, Color fg, int radius) : this()
+        {
+            this.BackColor = bg;
+            this.ForeColor = fg;
+            this.cornerRadius = radius;
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            isHovered = true;
+            Invalidate();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            isHovered = false;
+            isPressed = false;
+            Invalidate();
+        }
+
+        protected override void OnMouseDown(MouseEventArgs mevent)
+        {
+            base.OnMouseDown(mevent);
+            if (mevent.Button == MouseButtons.Left) { isPressed = true; Invalidate(); }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs mevent)
+        {
+            base.OnMouseUp(mevent);
+            isPressed = false;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs pevent)
+        {
+            Graphics g = pevent.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            Rectangle rect = new Rectangle(0, 0, this.Width - 1, this.Height - 1);
+            if (rect.Width <= 0 || rect.Height <= 0) return;
+
+            Color bg;
+            Color border;
+            Color textC;
+
+            if (!this.Enabled)
+            {
+                bg = Color.FromArgb(24, 28, 38);
+                border = Color.FromArgb(38, 44, 58);
+                textC = Color.FromArgb(90, 100, 118);
+            }
+            else if (isPressed)
+            {
+                bg = UnifiedMainForm.DarkenColor(normalBg, 0.20f);
+                border = hoverBorder;
+                textC = this.ForeColor;
+            }
+            else if (isHovered)
+            {
+                bg = hoverBg;
+                border = hoverBorder;
+                textC = this.ForeColor;
+            }
+            else
+            {
+                bg = normalBg;
+                border = normalBorder;
+                textC = this.ForeColor;
+            }
+
+            using (GraphicsPath path = UnifiedMainForm.GetRoundedPath(rect, cornerRadius))
+            {
+                using (SolidBrush bBrush = new SolidBrush(bg))
+                {
+                    g.FillPath(bBrush, path);
+                }
+                if (border.A > 0)
+                {
+                    using (Pen p = new Pen(border, 1f))
+                    {
+                        g.DrawPath(p, path);
+                    }
+                }
+            }
+
+            TextRenderer.DrawText(g, this.Text, this.Font, rect, textC,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+        }
+    }
+
     public class FloatingMiniHud : Form
     {
         private UnifiedMainForm parent;
@@ -4134,11 +4598,11 @@ namespace RadeonPerformanceCenter
             this.FormBorderStyle = FormBorderStyle.None;
             this.StartPosition = FormStartPosition.Manual;
             this.Location = new Point(40, 40);
-            this.Size = new Size(270, 115);
+            this.Size = new Size(280, 118);
             this.TopMost = true;
             this.ShowInTaskbar = false;
-            this.BackColor = Color.FromArgb(15, 17, 23);
-            this.Opacity = 0.90;
+            this.BackColor = Color.FromArgb(12, 14, 20);
+            this.Opacity = 0.92;
             this.DoubleBuffered = true;
 
             BuildUi();
@@ -4153,14 +4617,14 @@ namespace RadeonPerformanceCenter
         {
             Panel pnlHeader = new Panel();
             pnlHeader.Location = new Point(0, 0);
-            pnlHeader.Size = new Size(270, 24);
-            pnlHeader.BackColor = Color.FromArgb(22, 25, 34);
+            pnlHeader.Size = new Size(280, 24);
+            pnlHeader.BackColor = Color.FromArgb(18, 22, 32);
             this.Controls.Add(pnlHeader);
 
             lblTitle = new Label();
             lblTitle.Text = "🔥 RADEON HUD";
             lblTitle.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-            lblTitle.ForeColor = Color.FromArgb(225, 29, 72);
+            lblTitle.ForeColor = Color.FromArgb(224, 26, 43);
             lblTitle.Location = new Point(8, 4);
             lblTitle.AutoSize = true;
             pnlHeader.Controls.Add(lblTitle);
@@ -4177,10 +4641,10 @@ namespace RadeonPerformanceCenter
             btnLock.Text = "📌 PIN";
             btnLock.Font = new Font("Segoe UI", 7f, FontStyle.Bold);
             btnLock.Size = new Size(46, 18);
-            btnLock.Location = new Point(190, 3);
+            btnLock.Location = new Point(198, 3);
             btnLock.FlatStyle = FlatStyle.Flat;
             btnLock.FlatAppearance.BorderSize = 0;
-            btnLock.BackColor = Color.FromArgb(40, 45, 60);
+            btnLock.BackColor = Color.FromArgb(36, 42, 58);
             btnLock.ForeColor = Color.FromArgb(220, 225, 235);
             btnLock.Cursor = Cursors.Hand;
             btnLock.Click += (s, e) => ToggleLock();
@@ -4190,10 +4654,10 @@ namespace RadeonPerformanceCenter
             btnClose.Text = "✕";
             btnClose.Font = new Font("Segoe UI", 7.5f, FontStyle.Bold);
             btnClose.Size = new Size(22, 18);
-            btnClose.Location = new Point(242, 3);
+            btnClose.Location = new Point(252, 3);
             btnClose.FlatStyle = FlatStyle.Flat;
             btnClose.FlatAppearance.BorderSize = 0;
-            btnClose.BackColor = Color.FromArgb(40, 45, 60);
+            btnClose.BackColor = Color.FromArgb(36, 42, 58);
             btnClose.ForeColor = Color.FromArgb(200, 205, 220);
             btnClose.Cursor = Cursors.Hand;
             btnClose.Click += (s, e) => { this.Hide(); parent.OnMiniHudClosed(); };
@@ -4202,7 +4666,7 @@ namespace RadeonPerformanceCenter
             lblFps = new Label();
             lblFps.Text = "FPS: 60.0 (16.6ms)";
             lblFps.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            lblFps.ForeColor = Color.FromArgb(56, 189, 248);
+            lblFps.ForeColor = Color.FromArgb(0, 210, 237);
             lblFps.Location = new Point(10, 30);
             lblFps.AutoSize = true;
             this.Controls.Add(lblFps);
@@ -4234,7 +4698,7 @@ namespace RadeonPerformanceCenter
             lblThermal = new Label();
             lblThermal.Text = "🛡️ 99% CPU CAP: ACTIVE [COOL]";
             lblThermal.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
-            lblThermal.ForeColor = Color.FromArgb(52, 211, 153);
+            lblThermal.ForeColor = Color.FromArgb(16, 185, 129);
             lblThermal.Location = new Point(10, 84);
             lblThermal.AutoSize = true;
             this.Controls.Add(lblThermal);
@@ -4337,13 +4801,13 @@ namespace RadeonPerformanceCenter
     {
         public MacsFanControlDialog()
         {
-            this.Text = "MacBook Pro (2018) Fan Turbo Assistant";
-            this.Size = new Size(680, 520);
+            this.Text = "MacBook Pro (2018) Thermal Turbo Cooling";
+            this.Size = new Size(680, 530);
             this.StartPosition = FormStartPosition.CenterParent;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
-            this.BackColor = Color.FromArgb(15, 17, 23);
+            this.BackColor = Color.FromArgb(12, 14, 20);
             this.ForeColor = Color.White;
             this.Font = new Font("Segoe UI", 9.5f);
 
@@ -4355,8 +4819,8 @@ namespace RadeonPerformanceCenter
             Label lblTitle = new Label();
             lblTitle.Text = "❄️  MACBOOK PRO 15\" THERMAL TURBO COOLING";
             lblTitle.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
-            lblTitle.ForeColor = Color.FromArgb(56, 189, 248);
-            lblTitle.Location = new Point(20, 16);
+            lblTitle.ForeColor = Color.FromArgb(0, 210, 237);
+            lblTitle.Location = new Point(22, 16);
             lblTitle.AutoSize = true;
             this.Controls.Add(lblTitle);
 
@@ -4364,23 +4828,33 @@ namespace RadeonPerformanceCenter
             lblSubtitle.Text = "Prevent the shared copper heatpipe from heat-soaking to lock GPU clocks at 1004 MHz.";
             lblSubtitle.Font = new Font("Segoe UI", 9f);
             lblSubtitle.ForeColor = Color.FromArgb(160, 170, 190);
-            lblSubtitle.Location = new Point(22, 44);
+            lblSubtitle.Location = new Point(24, 44);
             lblSubtitle.AutoSize = true;
             this.Controls.Add(lblSubtitle);
 
+            Color cCard = Color.FromArgb(20, 24, 36);
+            Color cBorder = Color.FromArgb(38, 44, 62);
+
             // Explanation Card
             Panel pnlExplain = new Panel();
-            pnlExplain.Location = new Point(20, 75);
-            pnlExplain.Size = new Size(624, 110);
-            pnlExplain.BackColor = Color.FromArgb(24, 28, 38);
+            pnlExplain.Location = new Point(22, 75);
+            pnlExplain.Size = new Size(620, 114);
+            pnlExplain.BackColor = cCard;
             pnlExplain.Padding = new Padding(12);
+            pnlExplain.Paint += (s, e) => {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnlExplain.Width - 1, pnlExplain.Height - 1);
+                using (GraphicsPath path = UnifiedMainForm.GetRoundedPath(r, 6))
+                using (Pen pen = new Pen(cBorder, 1))
+                    e.Graphics.DrawPath(pen, path);
+            };
             this.Controls.Add(pnlExplain);
 
             Label lblExpTitle = new Label();
             lblExpTitle.Text = "🌡️  Why Apple's Default Boot Camp Fan Curve Throttles Gaming:";
             lblExpTitle.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            lblExpTitle.ForeColor = Color.FromArgb(250, 204, 21);
-            lblExpTitle.Location = new Point(10, 8);
+            lblExpTitle.ForeColor = Color.FromArgb(245, 158, 11);
+            lblExpTitle.Location = new Point(12, 10);
             lblExpTitle.AutoSize = true;
             pnlExplain.Controls.Add(lblExpTitle);
 
@@ -4392,23 +4866,30 @@ namespace RadeonPerformanceCenter
             lblExpBody.Text = expText;
             lblExpBody.Font = new Font("Segoe UI", 8.8f);
             lblExpBody.ForeColor = Color.FromArgb(220, 225, 235);
-            lblExpBody.Location = new Point(10, 30);
-            lblExpBody.Size = new Size(600, 72);
+            lblExpBody.Location = new Point(12, 32);
+            lblExpBody.Size = new Size(596, 72);
             pnlExplain.Controls.Add(lblExpBody);
 
             // Recommended Sensor Table
             Panel pnlTable = new Panel();
-            pnlTable.Location = new Point(20, 200);
-            pnlTable.Size = new Size(624, 175);
-            pnlTable.BackColor = Color.FromArgb(24, 28, 38);
+            pnlTable.Location = new Point(22, 204);
+            pnlTable.Size = new Size(620, 180);
+            pnlTable.BackColor = Color.FromArgb(15, 18, 28);
             pnlTable.Padding = new Padding(12);
+            pnlTable.Paint += (s, e) => {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle r = new Rectangle(0, 0, pnlTable.Width - 1, pnlTable.Height - 1);
+                using (GraphicsPath path = UnifiedMainForm.GetRoundedPath(r, 6))
+                using (Pen pen = new Pen(cBorder, 1))
+                    e.Graphics.DrawPath(pen, path);
+            };
             this.Controls.Add(pnlTable);
 
             Label lblTblTitle = new Label();
             lblTblTitle.Text = "🎯  Recommended Sensor-Based Curves in Macs Fan Control:";
             lblTblTitle.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
             lblTblTitle.ForeColor = Color.FromArgb(16, 185, 129);
-            lblTblTitle.Location = new Point(10, 8);
+            lblTblTitle.Location = new Point(12, 10);
             lblTblTitle.AutoSize = true;
             pnlTable.Controls.Add(lblTblTitle);
 
@@ -4426,49 +4907,34 @@ namespace RadeonPerformanceCenter
             lblSensorInfo.Text = sensorText;
             lblSensorInfo.Font = new Font("Consolas", 8.8f);
             lblSensorInfo.ForeColor = Color.FromArgb(220, 225, 235);
-            lblSensorInfo.Location = new Point(10, 32);
-            lblSensorInfo.Size = new Size(600, 135);
+            lblSensorInfo.Location = new Point(12, 34);
+            lblSensorInfo.Size = new Size(596, 136);
             pnlTable.Controls.Add(lblSensorInfo);
 
-            // Action Buttons
-            Button btnDownload = new Button();
-            btnDownload.Text = "📥  1-Click Download Macs Fan Control";
+            // Modern Action Buttons
+            ModernButton btnDownload = new ModernButton(Color.FromArgb(224, 26, 43), Color.White, 6);
+            btnDownload.Text = "📥  1-Click Download Fan Control";
             btnDownload.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
             btnDownload.Size = new Size(270, 42);
-            btnDownload.Location = new Point(20, 410);
-            btnDownload.FlatStyle = FlatStyle.Flat;
-            btnDownload.FlatAppearance.BorderSize = 0;
-            btnDownload.BackColor = Color.FromArgb(30, 90, 160);
-            btnDownload.ForeColor = Color.White;
-            btnDownload.Cursor = Cursors.Hand;
+            btnDownload.Location = new Point(22, 416);
             btnDownload.Click += (s, e) => DownloadAndInstall();
             this.Controls.Add(btnDownload);
 
-            Button btnWeb = new Button();
+            ModernButton btnWeb = new ModernButton(Color.FromArgb(24, 28, 40), Color.FromArgb(220, 225, 235), 6);
             btnWeb.Text = "🌐  Official Site";
             btnWeb.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
             btnWeb.Size = new Size(160, 42);
-            btnWeb.Location = new Point(300, 410);
-            btnWeb.FlatStyle = FlatStyle.Flat;
-            btnWeb.FlatAppearance.BorderSize = 0;
-            btnWeb.BackColor = Color.FromArgb(45, 50, 65);
-            btnWeb.ForeColor = Color.FromArgb(220, 225, 235);
-            btnWeb.Cursor = Cursors.Hand;
+            btnWeb.Location = new Point(306, 416);
             btnWeb.Click += (s, e) => {
                 try { Process.Start("https://crystalidea.com/macs-fan-control/download"); } catch { }
             };
             this.Controls.Add(btnWeb);
 
-            Button btnClose = new Button();
+            ModernButton btnClose = new ModernButton(Color.FromArgb(18, 22, 32), Color.FromArgb(160, 170, 190), 6);
             btnClose.Text = "✓  Done";
             btnClose.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
             btnClose.Size = new Size(160, 42);
-            btnClose.Location = new Point(484, 410);
-            btnClose.FlatStyle = FlatStyle.Flat;
-            btnClose.FlatAppearance.BorderSize = 0;
-            btnClose.BackColor = Color.FromArgb(30, 35, 45);
-            btnClose.ForeColor = Color.White;
-            btnClose.Cursor = Cursors.Hand;
+            btnClose.Location = new Point(482, 416);
             btnClose.Click += (s, e) => this.Close();
             this.Controls.Add(btnClose);
         }
